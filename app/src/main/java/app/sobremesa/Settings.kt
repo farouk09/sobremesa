@@ -12,7 +12,7 @@ enum class Engine(val label: String, val hint: String) {
 }
 
 data class Prefs(
-    val name: String = "Farouk",
+    val name: String = "",
     val engine: Engine = Engine.FAST,
     val detail: Detail = Detail.NORMAL,
     val pauseSec: Float = 1.8f,

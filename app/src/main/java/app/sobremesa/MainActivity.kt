@@ -124,7 +124,9 @@ private fun SetupScreen(bytes: Long, dl: Download, openSettings: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("À faire une seule fois : télécharger les modèles. Ensuite, l'écoute marche même sans Internet et rien ne sort du téléphone.",
                 color = Muted, fontSize = 17.sp, lineHeight = 25.sp)
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
+            NameField(Settings.prefs.collectAsState().value.name)
+            Spacer(Modifier.height(24.dp))
             if (dl.running) {
                 LinearProgressIndicator({ (dl.done.toFloat() / dl.total) }, Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), trackColor = Line)
                 Spacer(Modifier.height(10.dp))
@@ -239,9 +241,7 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
             if (live.phase != Phase.OFF) Text("Arrête l'écoute pour changer de moteur.", color = Alert, fontSize = 14.sp)
             if (p.engine == Engine.CLOUD) OutlinedTextField(p.apiKey, { v -> Settings.update { it.copy(apiKey = v.trim()) } }, Modifier.fillMaxWidth(),
                 label = { Text("Clé Gemini (aistudio.google.com)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-            Head("Ton prénom")
-            OutlinedTextField(p.name, { v -> Settings.update { it.copy(name = v) } }, Modifier.fillMaxWidth(), singleLine = true,
-                supportingText = { Text("Pour repérer quand on te parle.") })
+            NameField(p.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Montrer l'espagnol et les temps", fontWeight = FontWeight.Medium)
@@ -257,3 +257,7 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
 
 @Composable
 private fun Head(t: String) = Text(t, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp))
+
+@Composable
+private fun NameField(name: String) = OutlinedTextField(name, { v -> Settings.update { it.copy(name = v) } }, Modifier.fillMaxWidth(),
+    singleLine = true, label = { Text("Ton prénom") }, supportingText = { Text("Pour repérer quand on te parle.") })

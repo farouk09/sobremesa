@@ -39,7 +39,7 @@ class GemmaSummarizer(c: Context, model: ModelFile) : Summarizer {
     override fun run(ask: SummaryGate.Ask, p: Prefs): String {
         val cfg = ConversationConfig(
             systemInstruction = Contents.of(Prompt.system(p.name, p.detail)),
-            initialMessages = Prompt.examples(p.name).flatMap { (u, a) -> listOf(Message.user(u), Message.model(a)) },
+            initialMessages = Prompt.examples(p.name, p.detail).flatMap { (u, a) -> listOf(Message.user(u), Message.model(a)) },
             samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
             maxOutputToken = p.detail.maxTokens,
         )
@@ -55,7 +55,7 @@ class GeminiSummarizer : Summarizer {
     override fun run(ask: SummaryGate.Ask, p: Prefs): String {
         fun part(t: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", t)))
         val contents = JSONArray()
-        Prompt.examples(p.name).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
+        Prompt.examples(p.name, p.detail).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
         contents.put(part(Prompt.user(ask)).put("role", "user"))
         val body = JSONObject().put("systemInstruction", part(Prompt.system(p.name, p.detail))).put("contents", contents)
             .put("generationConfig", JSONObject().put("maxOutputTokens", 600)
