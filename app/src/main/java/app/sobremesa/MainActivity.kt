@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b)
         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (BuildConfig.DEBUG) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        if (BuildConfig.DEBUG) { setShowWhenLocked(true) }
         debugCommands(intent)
         setContent {
             val base = Typography()
