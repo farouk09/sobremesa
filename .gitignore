@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.aar
+*.p12
+*.keystore
+.idea/
+.DS_Store
