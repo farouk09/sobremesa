@@ -1,64 +1,89 @@
 package app.sobremesa
 
-/** Decides *when* to summarise, so that people get to finish their story. Times are in seconds of audio. */
-class SummaryGate(
-    var pauseSec: Double = 1.8,
-    private val minWords: Int = 12,
-    private val softWords: Int = 80,
-    private val softAgeSec: Double = 40.0,
-    private val hardWords: Int = 140,
-    private val hardAgeSec: Double = 65.0,
-    private val idleSec: Double = 6.0,
-) {
+/** Decides *when* to summarise, so that people get to finish their story. Times are in seconds of audio heard. */
+class SummaryGate(var pauseSec: Double = 1.8) {
     data class Ask(val text: String, val forced: Boolean, val start: Double = 0.0)
 
     private val buffer = mutableListOf<String>()
     private var bufferStart = 0.0
     private var lastSpeechEnd = 0.0
-    private var freshSinceAsk = false
+    private var fresh = false
+    private var urgent = false
+    private var lastChance = false
 
     val words: Int get() = buffer.sumOf { countWords(it) }
 
-    fun onSpeech(text: String, start: Double, end: Double) {
+    /** The patience slider also stretches the limits used when nobody ever pauses. */
+    private val patience get() = (pauseSec / 1.8).coerceIn(0.6, 2.5)
+
+    /** [urgent]: the listener's name was heard, so the answer is needed right after this sentence. */
+    fun onSpeech(text: String, start: Double, end: Double, urgent: Boolean = false) {
         if (buffer.isEmpty()) bufferStart = start
         buffer += text
         lastSpeechEnd = maxOf(lastSpeechEnd, end)
-        freshSinceAsk = true
+        fresh = true
+        if (urgent) this.urgent = true
     }
 
     /** [speaking] is true while someone talks or a segment is still being transcribed. */
     fun poll(now: Double, speaking: Boolean): Ask? {
-        if (buffer.isEmpty() || !freshSinceAsk) return null
+        if (buffer.isEmpty()) return null
         val silence = if (speaking) 0.0 else now - lastSpeechEnd
-        val age = lastSpeechEnd - bufferStart
-        val full = words >= hardWords || age >= hardAgeSec
+        val idle = silence >= IDLE
+        // The model asked to wait but nobody said anything more: one last request, forced.
+        if (!fresh) return if (lastChance && idle) take(true) else null
+        val age = now - bufferStart
+        val full = words >= 140 * patience || age >= 65 * patience
         // Nobody pauses: ask anyway, but the model may still answer "wait, the story is not over".
-        val long = words >= softWords || age >= softAgeSec
-        val idle = silence >= idleSec
-        val pause = silence >= pauseSec && words >= minWords
-        return if (full || idle || pause || long) take(full || idle) else null
+        val long = words >= 80 * patience || age >= 40 * patience
+        val pause = silence >= pauseSec && words >= 12
+        val called = urgent && silence >= 0.8
+        return if (full || idle || pause || long || called) take(full || idle) else null
     }
 
     fun takeNow(): Ask? = if (buffer.isEmpty()) null else take(true)
 
-    /** The model judged that the story is not finished: keep what was said and wait for more. */
+    /** The story is not finished, or the request failed: keep what was said, up to [MAX_WORDS]. */
     fun giveBack(ask: Ask) {
-        val hadNewSpeech = buffer.isNotEmpty()
-        buffer.add(0, ask.text)
+        val more = buffer.isNotEmpty()
+        val all = (listOf(ask.text) + buffer).joinToString(" ").split(' ').filter { it.isNotEmpty() }
+        buffer.clear()
+        buffer += all.takeLast(MAX_WORDS).joinToString(" ")
         bufferStart = ask.start
-        freshSinceAsk = hadNewSpeech
+        fresh = more
+        lastChance = !ask.forced
     }
-
-    fun clear() { buffer.clear(); freshSinceAsk = false }
 
     private fun take(forced: Boolean): Ask {
         val ask = Ask(buffer.joinToString(" "), forced, bufferStart)
         buffer.clear()
-        freshSinceAsk = false
+        fresh = false; urgent = false; lastChance = false
         return ask
     }
 
     companion object {
+        private const val IDLE = 6.0
+        const val MAX_WORDS = 380
         fun countWords(s: String) = s.split(' ', '\n').count { w -> w.any { it.isLetterOrDigit() } }
+
+        private fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).filter { it.isLetter() }
+
+        /** Speech recognition often misspells a foreign first name, so near misses count. */
+        fun mentions(text: String, name: String): Boolean {
+            val n = plain(name)
+            if (n.length < 3) return false
+            val slack = when { n.length >= 6 -> 2; n.length >= 4 -> 1; else -> 0 }
+            return text.split(' ').any { w -> val p = plain(w); kotlin.math.abs(p.length - n.length) <= slack && p.firstOrNull() == n[0] && distance(p, n) <= slack }
+        }
+
+        private fun distance(a: String, b: String): Int {
+            var row = IntArray(b.length + 1) { it }
+            for (i in 1..a.length) {
+                val next = IntArray(b.length + 1); next[0] = i
+                for (j in 1..b.length) next[j] = minOf(row[j] + 1, next[j - 1] + 1, row[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+                row = next
+            }
+            return row[b.length]
+        }
     }
 }

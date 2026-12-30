@@ -12,12 +12,13 @@ micro du téléphone → détection de voix (Silero) → espagnol écrit (Parake
 ```
 
 - `SummaryGate.kt` décide quand résumer : une pause après assez de mots, un long silence, ou un plafond si personne ne s'arrête.
+- `Brain.kt` fait tourner Gemma dans un processus à part : s'il plante ou se fige, l'écoute continue et il redémarre.
 - `Prompt.kt` contient la consigne. Le modèle peut répondre `RIEN` (banalités) ou `ATTENDRE` (histoire en cours).
 - `Models.kt` télécharge les modèles depuis Hugging Face, à une version figée et avec contrôle d'empreinte.
 
 ## Compiler et publier
 
-GitHub Actions compile chaque envoi. Une étiquette `v1.2` publie l'APK dans les *Releases*. Le workflow `emulator` rejoue `ci/diner.wav` (voix de synthèse) dans l'application avec les vrais modèles.
+GitHub Actions compile chaque envoi. Une étiquette `v1.2` publie l'APK dans les *Releases*.
 
 L'APK est signé avec la clé rangée dans `~/.android-signing/sobremesa` et dans les secrets du dépôt. Sans elle, une mise à jour ne s'installe pas par-dessus l'ancienne version.
 

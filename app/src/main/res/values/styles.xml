@@ -2,5 +2,5 @@
     <style name="Theme.Sobremesa" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
     </style>
-    <color name="night">#14110F</color>
+    <color name="night">#17329B</color>
 </resources>

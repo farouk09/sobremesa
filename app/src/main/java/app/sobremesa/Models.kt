@@ -30,6 +30,10 @@ object Models {
     fun brain(e: Engine) = when (e) { Engine.FAST -> e2b; Engine.PRECISE -> e4b; Engine.CLOUD -> null }
     fun needed(e: Engine) = ear + listOfNotNull(brain(e))
 
+    /** The larger model needs a 12 GB phone, which reports a little less. */
+    fun fitsPrecise(c: Context) = android.app.ActivityManager.MemoryInfo()
+        .also { c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem > 10_000_000_000L
+
     fun dir(c: Context) = File(c.getExternalFilesDir(null) ?: c.filesDir, "models").apply { mkdirs() }
     fun file(c: Context, m: ModelFile) = File(dir(c), m.name)
     fun missing(c: Context, e: Engine) = needed(e).filter { file(c, it).length() != it.size }
@@ -65,7 +69,7 @@ object Models {
             } finally { con.disconnect() }
         }
         if (part.length() != m.size) throw IOException("Téléchargement interrompu (${m.name})")
-        if (sha256(part) != m.sha256) { part.delete(); throw IOException("Fichier abîmé, à retélécharger (${m.name})") }
+        if (sha256(part) != m.sha256) { part.delete(); throw IllegalStateException("Fichier abîmé, à retélécharger (${m.name})") }
         if (!part.renameTo(file(c, m))) throw IOException("Impossible d'enregistrer ${m.name}")
     }
 

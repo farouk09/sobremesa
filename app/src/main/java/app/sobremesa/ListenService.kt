@@ -12,6 +12,8 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -33,7 +35,7 @@ import kotlin.math.max
 
 data class Card(val id: Long, val time: Long, val text: String, val forYou: Boolean, val spanish: String)
 
-enum class Phase { OFF, LOADING, ON }
+enum class Phase { OFF, LOADING, ON, STOPPING }
 
 data class Live(
     val phase: Phase = Phase.OFF,
@@ -44,157 +46,223 @@ data class Live(
     val words: Int = 0,
     val heard: String = "",
     val stats: String = "",
+    val notice: String = "",
     val error: String? = null,
 )
 
 class ListenService : Service() {
+    private class Now {
+        @Volatile var clock = 0.0
+        @Volatile var speaking = false
+        @Volatile var micOpen = true
+    }
     private class Chunk(val samples: FloatArray, val start: Double, val end: Double)
 
-    @Volatile private var alive = false
-    private var wake: PowerManager.WakeLock? = null
+    /** Turns false when the user stops: the microphone closes, then what was already heard is summarised. */
+    @Volatile private var listening = false
+    @Volatile private var brain: Summarizer? = null
 
     override fun onBind(i: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) { alive = false; if (live.value.phase == Phase.OFF) stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == STOP) {
+            listening = false
+            when (live.value.phase) {
+                Phase.OFF -> stopSelf(startId)
+                Phase.LOADING -> brain?.close()
+                Phase.ON -> live.update { it.copy(phase = Phase.STOPPING, talking = false, level = 0f) }
+                Phase.STOPPING -> brain?.close() // Second press: do not wait for the last summary.
+            }
+            return START_NOT_STICKY
+        }
         try {
             startForeground(1, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (e: Exception) {
-            live.value = Live(error = "Android refuse le micro : ouvre l'application puis réessaie."); stopSelf(); return START_NOT_STICKY
+            live.value = Live(error = "Android refuse le micro. Ouvre l'application puis réessaie."); stopSelf(startId); return START_NOT_STICKY
         }
         if (live.value.phase != Phase.OFF) return START_NOT_STICKY
-        alive = true
-        live.value = Live(Phase.LOADING, "Je prépare l'écoute…")
-        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sobremesa:listen").apply { acquire(8 * 3600_000L) }
+        listening = true
+        live.value = Live(Phase.LOADING, "Je prépare l'écoute")
+        val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sobremesa:listen").apply { acquire(8 * 3600_000L) }
         val wav = if (BuildConfig.DEBUG) intent?.getStringExtra("wav") else null
+        val stress = if (BuildConfig.DEBUG) intent?.getIntExtra("stress", 0) ?: 0 else 0
         thread(name = "sobremesa") {
             var error: String? = null
-            try { session(wav) } catch (t: Throwable) {
+            try { session(wav, stress) } catch (_: InterruptedException) {
+            } catch (t: Throwable) {
                 Log.e(TAG, "session", t)
-                error = if (t is OutOfMemoryError) "Mémoire insuffisante : ferme d'autres applications ou choisis un moteur plus léger."
-                else "Arrêt : ${t.message ?: t.javaClass.simpleName}"
+                error = if (t is OutOfMemoryError) "Il manque de la mémoire. Ferme d'autres applications ou choisis un moteur plus léger."
+                else "L'écoute s'est arrêtée : ${t.message ?: t.javaClass.simpleName}"
             }
-            alive = false
-            live.value = Live(error = error)
-            wake?.let { if (it.isHeld) it.release() }
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            Handler(Looper.getMainLooper()).post {
+                listening = false
+                if (wake.isHeld) wake.release()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                live.value = Live(error = error ?: live.value.error)
+                stopSelf()
+            }
         }
         return START_NOT_STICKY
     }
 
-    private fun session(wav: String?) {
+    private fun session(wav: String?, stress: Int) {
         val dir = Models.dir(this)
         val prefs0 = Settings.prefs.value
         val vad = Vad(assets, VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "silero_vad.onnx", threshold = 0.4f,
-            minSilenceDuration = 0.45f, minSpeechDuration = 0.25f, windowSize = 512, maxSpeechDuration = 15f), sampleRate = RATE))
+            minSilenceDuration = 0.45f, minSpeechDuration = 0.25f, windowSize = BLOCK, maxSpeechDuration = 15f), sampleRate = RATE))
         val ear = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = OfflineModelConfig(
             transducer = OfflineTransducerModelConfig(encoder = File(dir, "encoder.int8.onnx").path,
                 decoder = File(dir, "decoder.int8.onnx").path, joiner = File(dir, "joiner.int8.onnx").path),
             tokens = File(dir, "tokens.txt").path, modelType = "nemo_transducer", numThreads = 4)))
-        var brain: Summarizer? = null
+        val b = Models.brain(prefs0.engine)?.let { RemoteGemma(this, Models.file(this, it).path) } ?: GeminiSummarizer()
+        brain = b
         val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
+
         val chunks = LinkedBlockingQueue<Chunk>()
         val hearing = AtomicInteger(0)
-        var clock = 0.0
-        var speaking = false
         val gate = SummaryGate(prefs0.pauseSec.toDouble())
         val gateLock = Any()
-        val workers = mutableListOf<Thread>()
+        val now = Now()
+        summariseNow = false
+
+        /** Returns false when the model wants to hear the rest. */
+        fun summarise(ask: SummaryGate.Ask, manual: Boolean): Boolean {
+            val p = Settings.prefs.value
+            val t0 = System.nanoTime()
+            val raw = b.run(ask, p)
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            if (BuildConfig.DEBUG) Log.i(TAG, "summary forced=${ask.forced} words=${SummaryGate.countWords(ask.text)} in ${ms}ms: $raw")
+            live.update { it.copy(error = null, notice = "", stats = "Résumé : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
+            when (val v = Prompt.parse(raw, p.name.trim())) {
+                Verdict.Wait -> { if (manual) live.update { it.copy(notice = "L'histoire n'est pas finie") }; return false }
+                Verdict.Nothing -> if (manual) live.update { it.copy(notice = "Rien d'important") }
+                is Verdict.Say -> {
+                    cards.update { (it + Card(System.nanoTime(), System.currentTimeMillis(), v.text, v.forYou, ask.text)).takeLast(500) }
+                    if (Settings.prefs.value.voice) voice.say(if (v.forYou) "On te parle. ${v.text}" else v.text)
+                }
+            }
+            return true
+        }
+
+        val earThread = thread(start = false, name = "ear") {
+            while (now.micOpen || chunks.isNotEmpty()) {
+                val ch = chunks.poll(100, TimeUnit.MILLISECONDS) ?: continue
+                try {
+                    val t0 = System.nanoTime()
+                    val peak = max(ch.samples.maxOf { abs(it) }, 1e-4f)
+                    val s = ear.createStream()
+                    val text = try {
+                        s.acceptWaveform(FloatArray(ch.samples.size) { ch.samples[it] / peak * 0.7f }, RATE)
+                        ear.decode(s); ear.getResult(s).text.trim()
+                    } finally { s.release() }
+                    val ms = (System.nanoTime() - t0) / 1_000_000
+                    if (BuildConfig.DEBUG) Log.i(TAG, "heard ${"%.1f".format(ch.end - ch.start)}s in ${ms}ms: $text")
+                    val called = SummaryGate.mentions(text, Settings.prefs.value.name)
+                    val n = synchronized(gateLock) { if (text.isNotEmpty()) gate.onSpeech(text, ch.start, ch.end, called); gate.words }
+                    live.update { it.copy(words = n, notice = "", heard = text.ifEmpty { it.heard }, stats = "Écoute : ${"%.1f".format(ch.end - ch.start)} s de son en ${"%.1f".format(ms / 1000f)} s") }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "ear", t); live.update { it.copy(error = "Un passage n'a pas pu être écouté.") }
+                } finally { hearing.decrementAndGet() }
+            }
+        }
+        val brainThread = thread(start = false, name = "brain") {
+            var failures = 0
+            while (listening) {
+                val manual = summariseNow
+                val ask = synchronized(gateLock) {
+                    gate.pauseSec = Settings.prefs.value.pauseSec.toDouble()
+                    if (manual) { summariseNow = false; gate.takeNow() } else gate.poll(now.clock, now.speaking || hearing.get() > 0)
+                }
+                if (ask == null) { Thread.sleep(100); continue }
+                live.update { it.copy(thinking = true) }
+                try {
+                    if (!summarise(ask, manual)) synchronized(gateLock) { gate.giveBack(ask) }
+                    failures = 0
+                } catch (_: InterruptedException) { break
+                } catch (t: Throwable) {
+                    Log.e(TAG, "brain", t)
+                    synchronized(gateLock) { gate.giveBack(ask) }
+                    live.update { it.copy(error = t.message ?: t.javaClass.simpleName, thinking = false) }
+                    // Wait longer after each failure; a wrong key is only tried again once the settings change.
+                    val before = Settings.prefs.value
+                    val until = System.currentTimeMillis() + minOf(60_000L, 2_000L shl minOf(failures++, 5))
+                    while (listening && !summariseNow && Settings.prefs.value == before && (t is SettingsError || System.currentTimeMillis() < until)) Thread.sleep(200)
+                }
+                live.update { it.copy(thinking = false, words = synchronized(gateLock) { gate.words }) }
+            }
+        }
+
         try {
-            live.update { it.copy(loading = "Je réveille le traducteur… (jusqu'à une minute la première fois)") }
-            val b = Models.brain(prefs0.engine)?.let { GemmaSummarizer(this, it) } ?: GeminiSummarizer()
-            brain = b
-            if (!alive) return
-            live.update { it.copy(phase = Phase.ON, loading = "") }
-            Log.i(TAG, "ready engine=${prefs0.engine} on=${b.where}")
-
-            workers += thread(name = "ear") {
-                while (alive) {
-                    val ch = chunks.poll(200, TimeUnit.MILLISECONDS) ?: continue
-                    try {
-                        val t0 = System.nanoTime()
-                        val peak = max(ch.samples.maxOf { abs(it) }, 1e-4f)
-                        val s = ear.createStream()
-                        val text = try {
-                            s.acceptWaveform(FloatArray(ch.samples.size) { ch.samples[it] / peak * 0.7f }, RATE)
-                            ear.decode(s); ear.getResult(s).text.trim()
-                        } finally { s.release() }
-                        val ms = (System.nanoTime() - t0) / 1_000_000
-                        Log.i(TAG, "heard ${"%.1f".format(ch.end - ch.start)}s in ${ms}ms: $text")
-                        val n = synchronized(gateLock) { if (text.isNotEmpty()) gate.onSpeech(text, ch.start, ch.end); gate.words }
-                        live.update { it.copy(words = n, heard = text.ifEmpty { it.heard }, stats = "Écoute : ${"%.1f".format(ch.end - ch.start)} s de son en ${"%.1f".format(ms / 1000f)} s") }
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "ear", t); live.update { it.copy(error = "Écoute : ${t.message}") }
-                    } finally { hearing.decrementAndGet() }
-                }
+            live.update { it.copy(loading = "Je réveille le traducteur. La première fois, ça peut prendre une minute.") }
+            b.prepare()
+            if (!listening) return
+            if (BuildConfig.DEBUG) Log.i(TAG, "ready engine=${prefs0.engine} on=${b.where}")
+            if (stress > 0) { // Debug only: the native engine has known crashes after many requests.
+                val text = "El sábado vamos a la playa de Bolonia, salimos a las diez de la mañana y comemos en el chiringuito a las tres. Hay que llevar la sombrilla y la nevera. Yo trabajo hasta las dos y voy después con Carmen. Yo reservo mesa para ocho."
+                repeat(stress) { if (listening) { Log.i(TAG, "stress $it"); summarise(SummaryGate.Ask(text, false), false) } }
+                return
             }
-            workers += thread(name = "brain") {
-                while (alive) {
-                    val p = Settings.prefs.value
-                    val ask = synchronized(gateLock) {
-                        gate.pauseSec = p.pauseSec.toDouble()
-                        if (summariseNow) { summariseNow = false; gate.takeNow() } else gate.poll(clock, speaking || hearing.get() > 0)
-                    }
-                    if (ask == null) { Thread.sleep(100); continue }
-                    live.update { it.copy(thinking = true, words = 0) }
-                    try {
-                        val t0 = System.nanoTime()
-                        val raw = b.run(ask, p)
-                        val ms = (System.nanoTime() - t0) / 1_000_000
-                        Log.i(TAG, "summary forced=${ask.forced} in ${ms}ms: $raw")
-                        live.update { it.copy(error = null, stats = "Résumé : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
-                        when (val v = Prompt.parse(raw)) {
-                            Verdict.Wait -> if (!ask.forced) synchronized(gateLock) { gate.giveBack(ask) }
-                            Verdict.Nothing -> {}
-                            is Verdict.Say -> {
-                                cards.update { (it + Card(System.nanoTime(), System.currentTimeMillis(), v.text, v.forYou, ask.text)).takeLast(300) }
-                                if (p.voice) voice.say(if (v.forYou) "Pour toi. ${v.text}" else v.text)
-                            }
-                        }
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "brain", t)
-                        // Keep the words: they will go out with the next request.
-                        synchronized(gateLock) { if (gate.words < 300) gate.giveBack(ask) }
-                        live.update { it.copy(error = t.message ?: t.javaClass.simpleName) }
-                        Thread.sleep(1500)
-                    }
-                    live.update { it.copy(thinking = false, words = synchronized(gateLock) { gate.words }) }
-                }
-            }
-
             val source = if (wav != null) WavSource(File(wav)) else MicSource(this)
+            live.update { it.copy(phase = Phase.ON, loading = "") }
+            earThread.start(); brainThread.start()
+
+            fun drain() {
+                while (!vad.empty()) {
+                    val s = vad.front(); vad.pop()
+                    val start = s.start.toDouble() / RATE
+                    hearing.incrementAndGet()
+                    chunks += Chunk(s.samples, start, start + s.samples.size.toDouble() / RATE)
+                }
+                // Transcription cannot keep up (hot phone): skip the oldest so summaries stay current.
+                while (chunks.sumOf { it.end - it.start } > 90) {
+                    chunks.poll() ?: break
+                    hearing.decrementAndGet()
+                    live.update { it.copy(error = "Le téléphone est trop chargé, j'ai sauté un passage.") }
+                }
+            }
+
             source.use { src ->
                 var ticks = 0
-                var muted = 0L
-                var fed = 0L
-                val pcm = ShortArray(512)
-                while (alive) {
-                    if (!src.read(pcm)) break
-                    clock += 512.0 / RATE
-                    if (voice.leaksIntoMic) { muted += 512; speaking = false; live.update { it.copy(talking = false, level = 0f) }; continue }
-                    val f = FloatArray(512) { pcm[it] / 32768f }
-                    vad.acceptWaveform(f)
-                    fed += 512
-                    while (!vad.empty()) {
-                        val s = vad.front(); vad.pop()
-                        // The voice detector counts only what it was fed; add the time we were muted.
-                        val start = (s.start + muted).toDouble() / RATE
-                        hearing.incrementAndGet()
-                        chunks += Chunk(s.samples, start, start + s.samples.size.toDouble() / RATE)
+                val pcm = ShortArray(BLOCK)
+                var silenced = false
+                while (listening) {
+                    src.read(pcm)
+                    if (src.silenced != silenced) {
+                        silenced = src.silenced
+                        live.update { it.copy(error = if (silenced) "Une autre application utilise le micro. Je reprends dès qu'elle le libère." else null, talking = false, level = 0f) }
+                        if (silenced) { vad.flush(); drain(); now.speaking = false }
                     }
-                    speaking = vad.isSpeechDetected()
+                    if (silenced) continue // Time stands still for the gate: this is not a pause at the table.
+                    val f = FloatArray(BLOCK) { pcm[it] / 32768f }
+                    vad.acceptWaveform(f)
+                    drain()
+                    now.speaking = vad.isSpeechDetected()
+                    now.clock += BLOCK.toDouble() / RATE
                     if (++ticks % 3 == 0) {
                         val lvl = f.maxOf { abs(it) }
-                        live.update { it.copy(level = lvl, talking = speaking) }
+                        live.update { it.copy(level = lvl, talking = now.speaking) }
                     }
                 }
             }
+
+            // The user stopped, maybe right after a good story: finish what was heard.
+            live.update { it.copy(phase = Phase.STOPPING, talking = false, level = 0f) }
+            vad.flush(); drain()
+            now.micOpen = false
+            earThread.join(20_000)
+            brainThread.join(75_000)
+            if (!brainThread.isAlive) synchronized(gateLock) { gate.takeNow() }?.let { last ->
+                live.update { it.copy(thinking = true) }
+                try { summarise(last, false) } catch (t: Throwable) { if (t !is InterruptedException) live.update { it.copy(error = "Le dernier résumé a échoué : ${t.message}") } }
+            }
         } finally {
-            alive = false
-            workers.forEach { it.join(30_000) }
+            listening = false
+            now.micOpen = false
+            brain = null
+            b.close()
             voice.close()
-            if (workers.none { it.isAlive }) { runCatching { brain?.close() }; ear.release(); vad.release() }
+            listOf(earThread, brainThread).forEach { if (it.isAlive) it.join(20_000) }
+            if (!earThread.isAlive) { ear.release(); vad.release() }
         }
     }
 
@@ -206,44 +274,66 @@ class ListenService : Service() {
             .addAction(Notification.Action.Builder(null, "Arrêter", stop).build()).build()
     }
 
-    override fun onDestroy() { alive = false; super.onDestroy() }
+    override fun onDestroy() { listening = false; super.onDestroy() }
 
     companion object {
         const val TAG = "Sobremesa"
         const val STOP = "stop"
         const val RATE = 16000
+        const val BLOCK = 512
         val live = MutableStateFlow(Live())
         val cards = MutableStateFlow<List<Card>>(emptyList())
         @Volatile var summariseNow = false
-        fun start(c: Context, wav: String? = null) = c.startForegroundService(Intent(c, ListenService::class.java).putExtra("wav", wav))
+        fun start(c: Context, wav: String? = null, stress: Int = 0) =
+            c.startForegroundService(Intent(c, ListenService::class.java).putExtra("wav", wav).putExtra("stress", stress))
         fun stop(c: Context) { c.startService(Intent(c, ListenService::class.java).setAction(STOP)) }
     }
 }
 
-private interface PcmSource : AutoCloseable { fun read(into: ShortArray): Boolean }
+private interface PcmSource : AutoCloseable {
+    /** Android gave the microphone to another app (a call, the camera) and only sends zeros. */
+    val silenced: Boolean get() = false
+    fun read(into: ShortArray)
+}
 
-private class MicSource(c: Context) : PcmSource {
+private class MicSource(private val c: Context) : PcmSource {
+    private var rec = open()
+
     @SuppressLint("MissingPermission")
-    private val rec = AudioRecord.Builder()
-        .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-        .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(ListenService.RATE)
-            .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
-        .setBufferSizeInBytes(ListenService.RATE * 2 * 4).build()
-
-    init {
+    private fun open(): AudioRecord {
+        val r = AudioRecord.Builder()
+            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(ListenService.RATE)
+                .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
+            .setBufferSizeInBytes(ListenService.RATE * 2 * 4).build()
         // The phone lies on the table: always use its own microphone, never the one of the earbuds.
         c.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS)
-            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }?.let { rec.preferredDevice = it }
-        rec.startRecording()
-        check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "le micro est occupé par une autre application" }
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }?.let { r.preferredDevice = it }
+        r.startRecording()
+        if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); error("le micro est occupé par une autre application") }
+        return r
     }
 
-    override fun read(into: ShortArray): Boolean {
+    private var checks = 0
+    override var silenced = false
+        private set
+
+    override fun read(into: ShortArray) {
+        if (checks++ % 30 == 0) silenced = rec.activeRecordingConfiguration?.isClientSilenced == true
         var n = 0
-        while (n < into.size) { val r = rec.read(into, n, into.size - n); check(r >= 0) { "le micro s'est coupé ($r)" }; n += r }
-        return true
+        var retries = 0
+        while (n < into.size) {
+            val r = rec.read(into, n, into.size - n)
+            if (r >= 0) { n += r; continue }
+            // The audio system restarted: reopen the microphone instead of ending the evening.
+            check(++retries <= 10) { "le micro s'est coupé ($r)" }
+            runCatching { rec.release() }
+            Thread.sleep(500L * retries)
+            runCatching { rec = open() }
+        }
     }
-    override fun close() { runCatching { rec.stop() }; rec.release() }
+
+    override fun close() { runCatching { rec.stop() }; runCatching { rec.release() } }
 }
 
 /** Debug only: plays a 16 kHz mono WAV at real speed, followed by silence, in place of the microphone. */
@@ -251,7 +341,7 @@ private class WavSource(f: File) : PcmSource {
     private val data = f.readBytes()
     private var pos = 44
     private var next = System.nanoTime()
-    override fun read(into: ShortArray): Boolean {
+    override fun read(into: ShortArray) {
         next += 512L * 1_000_000_000 / ListenService.RATE
         val ms = (next - System.nanoTime()) / 1_000_000
         if (ms > 0) Thread.sleep(ms)
@@ -259,7 +349,6 @@ private class WavSource(f: File) : PcmSource {
             into[i] = if (pos + 1 < data.size) ((data[pos].toInt() and 0xff) or (data[pos + 1].toInt() shl 8)).toShort() else 0
             pos += 2
         }
-        return true
     }
     override fun close() {}
 }

@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "app.sobremesa"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "app.sobremesa"
         minSdk = 33
@@ -30,7 +30,11 @@ android {
             ndk { abiFilters += "arm64-v8a" }
             if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
         }
-        debug { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
+        debug {
+            ndk { abiFilters += "arm64-v8a" }
+            // Same key as the release, so that one can be installed over the other without losing the models.
+            if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

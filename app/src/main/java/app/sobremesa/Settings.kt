@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 enum class Engine(val label: String, val hint: String) {
     FAST("Rapide, sur le téléphone", "Gemma E2B. Hors ligne, gratuit, sans limite."),
     PRECISE("Précis, sur le téléphone", "Gemma E4B. Plus juste, plus lent. Conseillé avec 12 Go de mémoire."),
-    CLOUD("Internet (clé Gemini)", "Seul le texte espagnol est envoyé à Google, jamais le son."),
+    CLOUD("Internet (clé Gemini)", "Le texte espagnol et ton prénom partent chez Google, jamais le son."),
 }
 
 data class Prefs(

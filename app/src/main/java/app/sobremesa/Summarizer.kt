@@ -1,8 +1,10 @@
 package app.sobremesa
 
 import android.content.Context
+import android.util.Log
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
@@ -16,43 +18,55 @@ import com.google.ai.edge.litertlm.Engine as LlmEngine
 
 interface Summarizer : AutoCloseable {
     val where: String
+    /** Loads the model. Slow, and must return quickly once [close] is called. */
+    fun prepare() {}
     fun run(ask: SummaryGate.Ask, p: Prefs): String
 }
 
-class GemmaSummarizer(c: Context, model: ModelFile) : Summarizer {
+/** The settings are wrong: trying again would not help until they change. */
+class SettingsError(message: String) : IOException(message)
+
+class Gemma(c: Context, path: String) : AutoCloseable {
     private val engine: LlmEngine
-    override val where: String
+    val where: String
+    private var base: Conversation? = null
+    private var baseKey = ""
 
     init {
-        val path = Models.file(c, model).path
         fun open(b: Backend) = LlmEngine(EngineConfig(modelPath = path, backend = b, maxNumTokens = 2048, cacheDir = c.cacheDir.path))
             .also { e -> try { e.initialize() } catch (t: Throwable) { runCatching { e.close() }; throw t } }
         var name = "GPU"
-        engine = try {
-            if (isEmulator()) throw IllegalStateException("émulateur") else open(Backend.GPU())
-        } catch (_: Throwable) { name = "CPU"; open(Backend.CPU()) }
+        engine = try { open(Backend.GPU()) } catch (t: Throwable) {
+            Log.w(ListenService.TAG, "no GPU: ${t.message}")
+            name = "CPU"; open(Backend.CPU(threadCount = 4))
+        }
         where = name
     }
 
-    private fun isEmulator() = android.os.Build.HARDWARE in setOf("ranchu", "goldfish")
-
-    override fun run(ask: SummaryGate.Ask, p: Prefs): String {
-        val cfg = ConversationConfig(
-            systemInstruction = Contents.of(Prompt.system(p.name, p.detail)),
-            initialMessages = Prompt.examples(p.name, p.detail).flatMap { (u, a) -> listOf(Message.user(u), Message.model(a)) },
-            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
-            maxOutputToken = p.detail.maxTokens,
-        )
-        return engine.createConversation(cfg).use { it.sendMessage(Prompt.user(ask)).toString() }
+    /** The instructions and examples are read once; each request then starts from a copy, which is much faster. */
+    fun run(text: String, name: String, detail: Detail): String {
+        val key = "$name/$detail"
+        val from = base?.takeIf { baseKey == key } ?: run {
+            base?.close(); base = null
+            engine.createConversation(ConversationConfig(
+                systemInstruction = Contents.of(Prompt.system(name, detail)),
+                initialMessages = Prompt.examples(name, detail).flatMap { (u, a) -> listOf(Message.user(u), Message.model(a)) },
+                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                prefillPrefaceOnInit = true,
+                maxOutputToken = detail.maxTokens,
+            )).also { base = it; baseKey = key }
+        }
+        return from.clone().use { it.sendMessage(text).toString() }
     }
 
-    override fun close() = engine.close()
+    override fun close() { runCatching { base?.close() }; engine.close() }
 }
 
 class GeminiSummarizer : Summarizer {
     override val where = "Internet"
 
     override fun run(ask: SummaryGate.Ask, p: Prefs): String {
+        if (p.apiKey.isBlank()) throw SettingsError("Il manque ta clé Gemini dans les réglages.")
         fun part(t: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", t)))
         val contents = JSONArray()
         Prompt.examples(p.name, p.detail).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
@@ -73,14 +87,14 @@ class GeminiSummarizer : Summarizer {
             val code = con.responseCode
             if (code != 200) {
                 val err = con.errorStream?.bufferedReader()?.readText().orEmpty()
+                if ("API_KEY_INVALID" in err || code == 401 || code == 403) throw SettingsError("La clé Gemini est refusée. Vérifie-la dans les réglages.")
                 throw IOException(when {
-                    "API_KEY_INVALID" in err || code == 403 -> "La clé Gemini est refusée. Vérifie-la dans les réglages."
                     code == 429 -> "Limite gratuite de Gemini atteinte. Repasse sur un moteur du téléphone."
                     else -> "Gemini a répondu $code"
                 })
             }
             val parts = JSONObject(con.inputStream.bufferedReader().readText()).optJSONArray("candidates")
-                ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return ""
+                ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: throw IOException("Gemini n'a rien répondu")
             return (0 until parts.length()).map { parts.getJSONObject(it) }.filterNot { it.optBoolean("thought") }
                 .joinToString("") { it.optString("text") }
         } finally { con.disconnect() }

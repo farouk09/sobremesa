@@ -1,9 +1,9 @@
 package app.sobremesa
 
 enum class Detail(val label: String, val rule: String, val maxTokens: Int) {
-    SHORT("Très court", "Écris en français correct une seule phrase, 20 mots maximum", 70),
-    NORMAL("Normal", "Écris 1 ou 2 phrases courtes en français correct", 130),
-    LONG("Détaillé", "Écris 3 ou 4 phrases courtes en français correct", 240),
+    SHORT("Très court", "Écris en français correct une seule phrase, 20 mots maximum", 130),
+    NORMAL("Normal", "Écris 1 ou 2 phrases courtes en français correct", 260),
+    LONG("Détaillé", "Écris 3 ou 4 phrases courtes en français correct", 320),
 }
 
 sealed interface Verdict {
@@ -46,13 +46,24 @@ Si une histoire vient de commencer et que la fin manque, écris seulement ATTEND
     fun user(ask: SummaryGate.Ask) =
         ask.text + if (ask.forced) "\n[Fin de l'extrait : résume maintenant, sans ATTENDRE.]" else ""
 
-    fun parse(raw: String): Verdict {
-        val t = raw.trim().trim('"', '«', '»', ' ', '\n')
-        val head = t.uppercase().trimStart('*', '-', ' ')
-        if (t.none { it.isLetter() } || Regex("^RIEN\\b").containsMatchIn(head) && t.length < 40) return Verdict.Nothing
-        if (Regex("^ATTENDRE\\b").containsMatchIn(head)) return Verdict.Wait
+    fun parse(raw: String, name: String = ""): Verdict {
+        val t = raw.replace(Regex("[*_#`]"), "").trim().trim('"', '«', '»', ' ', '\n')
+        if (t.none { it.isLetter() } || NOTHING.matches(t)) return Verdict.Nothing
+        if (WAIT.matches(t)) return Verdict.Wait
         val m = Regex("^pour toi\\s*:\\s*", RegexOption.IGNORE_CASE).find(t)
-        val body = if (m != null) t.substring(m.range.last + 1) else t
-        return Verdict.Say(body.replaceFirstChar { it.uppercase() }, m != null)
+        val body = whole(if (m != null) t.substring(m.range.last + 1) else t)
+        val forYou = m != null || t.contains("pour toi :", ignoreCase = true) || name.length >= 3 && Regex("\\b${Regex.escape(name)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)
+        return Verdict.Say(body.replaceFirstChar { it.uppercase() }, forYou)
     }
+
+    /** The model may hit its length limit in the middle of a sentence: keep only what is complete. */
+    private fun whole(s: String): String {
+        if (s.last() in ".!?…)»") return s
+        val end = Regex("[.!?…](?=\\s)").findAll(s).lastOrNull() ?: return "$s…"
+        return s.substring(0, end.range.last + 1)
+    }
+
+    // Only the exact code words count: « Rien de grave pour Papa » is a real summary.
+    private val NOTHING = Regex("RIEN\\s*([.!:(,;\\n-].*)?", RegexOption.DOT_MATCHES_ALL)
+    private val WAIT = Regex("ATTENDRE\\s*([.!:(,;\\n-].*)?", RegexOption.DOT_MATCHES_ALL)
 }

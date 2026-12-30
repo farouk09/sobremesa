@@ -34,13 +34,35 @@ class LogicTest {
         assertTrue(g.poll(116.0, true)!!.forced)
     }
 
-    @Test fun unfinishedStoryIsKeptAndNotAskedAgainUntilNewSpeech() {
+    @Test fun unfinishedStoryGetsOneLastForcedRequestIfTheTableGoesQuiet() {
         val g = SummaryGate(); g.onSpeech(words(15), 0.0, 5.0)
-        val ask = g.poll(7.0, false)!!
-        g.giveBack(ask)
+        g.giveBack(g.poll(7.0, false)!!)
+        assertNull(g.poll(9.0, false))
+        val last = g.poll(11.1, false)!!
+        assertTrue(last.forced)
+        g.giveBack(last)
         assertNull(g.poll(60.0, false))
         g.onSpeech("y se cayó", 61.0, 62.0)
         assertEquals(18, SummaryGate.countWords(g.poll(64.0, false)!!.text))
+    }
+
+    @Test fun beingCalledByNameIsAnsweredFast() {
+        val g = SummaryGate(); g.onSpeech("Farouk, ¿quieres más paella?", 0.0, 2.0, SummaryGate.mentions("Farouk, ¿quieres más paella?", "Farouk"))
+        assertNotNull(g.poll(2.9, false))
+        assertTrue(SummaryGate.mentions("oye Faruk ven", "Farouk"))
+        assertFalse(SummaryGate.mentions("quiero más paella por favor", "Farouk"))
+        assertFalse(SummaryGate.mentions("hola", ""))
+    }
+
+    @Test fun patienceStretchesTheLimits() {
+        val g = SummaryGate(4.5); g.onSpeech(words(150), 0.0, 60.0)
+        assertNull(g.poll(60.0, true))
+    }
+
+    @Test fun repeatedFailuresDoNotGrowForever() {
+        val g = SummaryGate()
+        repeat(20) { i -> g.onSpeech(words(100), i * 50.0, i * 50.0 + 40); g.giveBack(g.takeNow()!!) }
+        assertEquals(SummaryGate.MAX_WORDS, g.words)
     }
 
     @Test fun speechArrivingDuringTheRequestIsNotLost() {
@@ -54,7 +76,13 @@ class LogicTest {
     @Test fun parsesModelAnswers() {
         assertEquals(Verdict.Nothing, Prompt.parse(" RIEN.\n"))
         assertEquals(Verdict.Nothing, Prompt.parse(""))
+        assertEquals(Verdict.Nothing, Prompt.parse("RIEN (ils parlent seulement du pain, du vin et du dessert)"))
         assertEquals(Verdict.Wait, Prompt.parse("ATTENDRE"))
+        assertEquals(Verdict.Say("Ça coûte 3.500 euros. Marta part lundi.", false), Prompt.parse("Ça coûte 3.500 euros. Marta part lundi. Il faut apporter les vend"))
+        assertTrue(Prompt.parse("Rien de grave pour Papa, il va bien.") is Verdict.Say)
+        assertTrue(Prompt.parse("Attendre le bus a pris deux heures à Marta.") is Verdict.Say)
+        assertEquals(Verdict.Say("On te demande si tu as faim.", true), Prompt.parse("**Pour toi :** on te demande si tu as faim."))
+        assertTrue((Prompt.parse("Quelqu'un demande à Farouk s'il aime le poisson.", "Farouk") as Verdict.Say).forYou)
         assertEquals(Verdict.Say("On te demande si tu as faim.", true), Prompt.parse("Pour toi : on te demande si tu as faim."))
         assertEquals(Verdict.Say("Rien ne va plus au travail de Marta, elle démissionne en mars.", false),
             Prompt.parse("Rien ne va plus au travail de Marta, elle démissionne en mars."))
