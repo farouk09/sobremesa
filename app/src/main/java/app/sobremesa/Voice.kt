@@ -8,6 +8,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 
 /**
  * Reads summaries in the reader's language, only into earphones: on the loudspeaker the whole table would hear them,
@@ -25,7 +26,9 @@ fun TextToSpeech.speakOffline(l: java.util.Locale): Int {
 
 class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
     @Volatile private var ready = false
-    private var queued = 0
+    /** What waits for its turn: at most two, the oldest give way. The sentence being read is never cut. */
+    private val waiting = ArrayDeque<String>()
+    private var reading = false
     private val tts: TextToSpeech = TextToSpeech(c) { status -> setup(status) }
     private val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) = hush() }
 
@@ -38,6 +41,12 @@ class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
         if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED)
             return onProblem(t("Il manque la voix en ${to.prompt}. Installe-la dans les paramètres de synthèse vocale du téléphone.", "The ${to.label} voice is missing. Install it in the phone's text-to-speech settings.", "Falta la voz en ${to.label.lowercase()}. Instálala en los ajustes de síntesis de voz del móvil."))
         tts.setSpeechRate(1.1f)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String?) {}
+            override fun onDone(id: String?) = next()
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) = next()
+            override fun onError(id: String?, code: Int) = next()
+        })
         tts.setAudioAttributes(MEDIA)
         ready = true
     }
@@ -45,15 +54,21 @@ class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
     fun say(text: String) {
         if (!ready || !(headphones(c) || testOnSpeaker)) return
         if (tts.speakOffline(Settings.prefs.value.to.locale) < TextToSpeech.LANG_AVAILABLE) return
-        if (!tts.isSpeaking) queued = 0
-        // Too far behind the table: drop the old ones and read the latest.
-        val mode = if (queued >= 2) { queued = 0; TextToSpeech.QUEUE_FLUSH } else TextToSpeech.QUEUE_ADD
-        queued++
-        val r = tts.speak(text, mode, null, System.nanoTime().toString())
+        synchronized(waiting) {
+            waiting += text
+            while (waiting.size > 2) waiting.removeFirst()
+            if (reading && tts.isSpeaking) return
+        }
+        next()
+    }
+
+    private fun next() {
+        val text = synchronized(waiting) { waiting.removeFirstOrNull().also { reading = it != null } } ?: return
+        val r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, System.nanoTime().toString())
         if (BuildConfig.DEBUG) android.util.Log.i(ListenService.TAG, "spoken=${r == TextToSpeech.SUCCESS}")
     }
 
-    fun hush() { runCatching { tts.stop() } }
+    fun hush() { synchronized(waiting) { waiting.clear(); reading = false }; runCatching { tts.stop() } }
     fun close() { runCatching { c.unregisterReceiver(unplugged) }; hush(); tts.shutdown() }
 
     companion object {

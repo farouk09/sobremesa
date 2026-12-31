@@ -119,7 +119,11 @@ private fun Root(start: () -> Unit) {
             else -> {
                 Box(if (card != null || notes) Modifier.clearAndSetSemantics {} else Modifier) { TableScreen(prefs, start, { settings = true }, { notes = true }) { card = it } }
                 // A Surface keeps the touches: nothing underneath may start the microphone.
-                card?.let { Surface(color = Tone.Azul) { PhraseScreen(it) { card = null } } }
+                card?.let { open ->
+                    // A live sentence may get its translation, or join its neighbours, while it is open.
+                    val all by ListenService.cards.collectAsState()
+                    Surface(color = Tone.Azul) { PhraseScreen(all.find { it.id == open.id } ?: open.copy(waiting = false)) { card = null } }
+                }
                 if (notes) Surface(color = Tone.Azul) { CarnetScreen { notes = false } }
             }
         }
@@ -186,7 +190,7 @@ private fun TableScreen(prefs: Prefs, start: () -> Unit, openSettings: () -> Uni
     val newest = cards.lastOrNull()?.id
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { moving -> if (!moving) following = !list.canScrollForward } }
     val saying = live.saying
-    LaunchedEffect(cards, saying, live.phase) { if ((newest != null || saying.isNotEmpty()) && following) { list.scrollToItem(cards.size - if (saying.isEmpty()) 1 else 0, 100_000); following = true } }
+    LaunchedEffect(cards, saying, live.phase) { if ((newest != null || saying.isNotEmpty()) && following && !list.isScrollInProgress) { list.scrollToItem(cards.size - if (saying.isEmpty()) 1 else 0, 100_000); following = true } }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
             Title("Sobremesa") {
@@ -268,7 +272,7 @@ private fun LineRow(card: Card, latest: Boolean, open: () -> Unit) {
 private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit) {
     val on = live.phase == Phase.ON
     Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        live.error?.let { Text(it, Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp), color = Tone.Tomato, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
+        (if (live.silenced) t("Une autre application utilise le micro. Je reprends dès qu'elle le libère.", "Another app is using the microphone. I will continue as soon as it is free.", "Otra aplicación está usando el micrófono. Sigo en cuanto lo suelte.") else live.error)?.let { Text(it, Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp), color = Tone.Tomato, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
         if (live.phase == Phase.OFF) { Languages(prefs); Spacer(Modifier.height(10.dp)) }
         if (live.phase == Phase.OFF) Plate(0f, 0f, false, 200.dp, label = t("Écouter", "Listen", "Escuchar"), onClick = start)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

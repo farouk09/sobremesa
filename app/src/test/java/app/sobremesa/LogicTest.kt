@@ -86,6 +86,12 @@ class LogicTest {
         assertEquals("still changing", 0, Direct.settled(said("Salimos a las once"), said("Salimos a las diez y media. Hay que llevar"), 5.0))
     }
 
+    @Test fun aFullStopDoesNotAlwaysEndASentence() {
+        for (x in listOf("Wir fahren am 3. Februar nach Cádiz mit", "Ayer vi al Sr. García en la plaza", "J'ai vu M. Dupont au marché ce matin")) assertEquals(x, 0, Direct.settled(said(x), said(x), 5.0))
+        val y = said("Trabajo hasta las 2. Voy después en coche"); assertEquals("a number may also end one: the comma and length rules take over", 0, Direct.settled(y, y, 5.0))
+        val z = said("Son 600. Vale, muy bien"); assertEquals(2, Direct.settled(z, z, 5.0))
+    }
+
     @Test fun nonStopTalkIsCutAnyway() {
         val s = said("y entonces llego a casa cargada con la compra, y veo que hay agua por toda la escalera y subo")
         assertEquals(0, Direct.settled(s, s, 8.0))
@@ -98,6 +104,7 @@ class LogicTest {
         val es = "Bueno, no os he contado lo que me pasó el martes con el vecino del tercero."
         assertTrue(Direct.copied(es, "Eh bien, no os he contado lo que me pasó el martes con el vecino del tercero."))
         assertFalse(Direct.copied(es, "Bon, je ne vous ai pas raconté ce qui m'est arrivé mardi avec le voisin du troisième."))
+        assertFalse(Direct.copied("No, no, no, no, no.", "No, no, no, no, no."))
         assertFalse(Direct.copied("Son 600 euros.", "C'est 600 euros."))
         assertFalse(Direct.copied("Eu reservo mesa para oito pessoas", "Yo reservo mesa para ocho personas"))
     }

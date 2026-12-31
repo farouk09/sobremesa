@@ -41,10 +41,14 @@ object Direct {
         var same = 0
         while (same < minOf(before.size, now.size) && alike(before[same].text, now[same].text)) same++
         val most = minOf(same, now.size - 2)
-        for (i in most downTo 1) if (now[i - 1].text.last() in ".?!…") return i
+        for (i in most downTo 1) if (ends(now[i - 1].text)) return i
         if (seconds >= LONG) for (i in most downTo 4) if (now[i - 1].text.last() in ",;:") return i
         return if (seconds >= TOO_LONG && most >= 6) most else 0
     }
+
+    /** « 3. Februar », « Sr. García », « M. Dupont »: a full stop that ends nothing. */
+    private fun ends(w: String) = w.last() in "?!…" || w.last() == '.' && !SHORT.matches(w)
+    private val SHORT = Regex("(\\d{1,2}|\\p{L}|Sr|Sra|Srta|Dr|Dra|Don|Mr|Mrs|Ms|St|Hr|Fr|Mme|Mlle|Sig|Dott|Prof|Dhr|Mevr)\\.", RegexOption.IGNORE_CASE)
 
     /** Capitals, punctuation and « 10 » for « diez » change from one reading to the next: that is still the same word. */
     private fun alike(a: String, b: String) = plain(a) == plain(b) || a.any(Char::isDigit) != b.any(Char::isDigit)
@@ -54,7 +58,7 @@ object Direct {
     /** The small model sometimes copies the sentence instead of translating it. Short ones may really be alike. */
     fun copied(source: String, translation: String): Boolean {
         val from = source.split(' ').map(::plain).toSet()
-        val to = translation.split(' ').map(::plain).filter { it.isNotEmpty() }
+        val to = translation.split(' ').map(::plain).filter { it.isNotEmpty() }.distinct()
         return to.size >= 5 && to.count { it in from } > .8 * to.size
     }
 }
@@ -68,6 +72,7 @@ class Utterance(first: List<FloatArray>) {
 
     @Synchronized fun add(block: FloatArray) { parts += block; size += block.size }
     fun end() { done = true }
+    val length: Int @Synchronized get() = size
     @Synchronized fun samples(): FloatArray {
         val all = FloatArray(size)
         var at = 0

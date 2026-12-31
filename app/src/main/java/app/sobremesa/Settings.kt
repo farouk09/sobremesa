@@ -73,7 +73,8 @@ object Settings {
             name = sp.getString("name", d.name)!!,
             engine = Engine.entries.find { it.name == sp.getString("engine", "") } ?: d.engine,
             detail = Detail.entries.find { it.name == sp.getString("detail", "") } ?: d.detail,
-            pace = Pace.entries.find { it.name == sp.getString("pace", "") } ?: d.pace,
+            pace = Pace.entries.find { it.name == sp.getString("pace", "") } ?: when (sp.getFloat("pause", 1.8f)) { // Before 1.2, a number of seconds.
+                in 0f..1f -> Pace.FAST; in 2f..9f -> Pace.PATIENT; else -> d.pace },
             direct = sp.getBoolean("direct", d.direct),
             voice = sp.getBoolean("voice", d.voice),
             showSpanish = sp.getBoolean("spanish", d.showSpanish),

@@ -52,6 +52,8 @@ data class Live(
     val saying: String = "",
     val stats: String = "",
     val notice: String = "",
+    /** Another app has the microphone. */
+    val silenced: Boolean = false,
     val error: String? = null,
 )
 
@@ -60,6 +62,7 @@ class ListenService : Service() {
         @Volatile var clock = 0.0
         @Volatile var speaking = false
         @Volatile var micOpen = true
+        @Volatile var closed = false
     }
     private class Chunk(val samples: FloatArray, val start: Double, val end: Double)
 
@@ -115,7 +118,7 @@ class ListenService : Service() {
         val dir = Models.dir(this)
         val prefs0 = Settings.prefs.value
         val vad = Vad(assets, VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "silero_vad.onnx", threshold = 0.4f,
-            minSilenceDuration = 0.45f, minSpeechDuration = 0.25f, windowSize = BLOCK, maxSpeechDuration = if (prefs0.pace == Pace.FAST) 8f else 15f), sampleRate = RATE))
+            minSilenceDuration = 0.45f, minSpeechDuration = 0.25f, windowSize = BLOCK, maxSpeechDuration = LONGEST), sampleRate = RATE))
         val ear = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = OfflineModelConfig(
             transducer = OfflineTransducerModelConfig(encoder = File(dir, "encoder.int8.onnx").path,
                 decoder = File(dir, "decoder.int8.onnx").path, joiner = File(dir, "joiner.int8.onnx").path),
@@ -133,6 +136,10 @@ class ListenService : Service() {
         val now = Now()
         summariseNow = false
 
+        // Only what the summariser complained about goes away when it works again.
+        var complaint: String? = null
+        fun calm(l: Live) = if (l.error != null && l.error == complaint) l.copy(error = null) else l
+
         /** Returns false when the model wants to hear the rest. */
         fun summarise(ask: SummaryGate.Ask, manual: Boolean): Boolean {
             val p = Settings.prefs.value
@@ -140,7 +147,7 @@ class ListenService : Service() {
             val raw = b.run(Prompt.user(ask), p.brief, p)
             val ms = (System.nanoTime() - t0) / 1_000_000
             if (BuildConfig.DEBUG) Log.i(TAG, "summary forced=${ask.forced} words=${SummaryGate.countWords(ask.text)} in ${ms}ms: $raw")
-            live.update { it.copy(error = null, notice = "", stats = t("Résumé", "Summary", "Resumen") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
+            live.update { calm(it).copy(notice = "", stats = t("Résumé", "Summary", "Resumen") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
             when (val v = Prompt.parse(raw, p.name.trim())) {
                 Verdict.Wait -> { if (manual) live.update { it.copy(notice = t("L'histoire n'est pas finie", "The story is not over", "La historia no ha terminado")) }; return false }
                 Verdict.Nothing -> if (manual) live.update { it.copy(notice = t("Rien d'important", "Nothing important", "Nada importante")) }
@@ -165,18 +172,24 @@ class ListenService : Service() {
             val p = Settings.prefs.value
             val said = batch.joinToString(" ") { it.original }
             val one = batch[0].copy(original = said, forYou = batch.any { it.forYou })
-            val t0 = System.nanoTime()
-            var text = try {
-                b.run(said, p.brief.copy(direct = true, from = one.from, to = one.to), p).trim()
-            } catch (t: Throwable) { batch.asReversed().forEach(lines::addFirst); throw t }
-            // Asked differently, the model translates what it had only copied.
-            if (Direct.copied(said, text)) text = runCatching { Prompt.parseTranslation(b.plain(Prompt.translate(listOf(said), one.from, one.to), p), 1)[0] }.getOrNull()?.takeIf { !Direct.copied(said, it) }.orEmpty()
-            val ms = (System.nanoTime() - t0) / 1_000_000
-            if (BuildConfig.DEBUG) Log.i(TAG, "direct lines=${batch.size} words=${SummaryGate.countWords(said)} in ${ms}ms, waiting=${lines.size}: $said > $text")
             val rest = batch.drop(1).map { it.id }.toSet()
-            cards.update { l -> l.filter { it.id !in rest }.map { if (it.id == one.id) one.copy(text = text, waiting = false) else it } }
-            live.update { it.copy(error = null, stats = t("Traduction", "Translation", "Traducción") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
-            if (text.isNotEmpty() && p.voice) voice.say(text)
+            if (rest.isNotEmpty()) cards.update { l -> l.filter { it.id !in rest } }
+            fun show(text: String, waiting: Boolean) = cards.update { l -> l.map { if (it.id == one.id) one.copy(text = text, waiting = waiting) else it } }
+            val t0 = System.nanoTime()
+            var first = 0L
+            var text = try {
+                b.run(said, p.brief.copy(direct = true, from = one.from, to = one.to), p) { if (first == 0L) first = System.nanoTime() - t0; show(it.trim(), true) }.trim()
+            } catch (t: Throwable) { show("", true); lines.addFirst(one); throw t }
+            // Asked differently, the model translates what it had only copied. If it still does not, it was already in the right language.
+            if (Direct.copied(said, text)) {
+                val parts = Prompt.sentences(said)
+                runCatching { Prompt.parseTranslation(b.plain(Prompt.translate(parts, one.from, one.to), p), parts.size) }.getOrNull()?.let { if (null !in it) text = it.joinToString(" ") }
+            }
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            if (BuildConfig.DEBUG) Log.i(TAG, "direct lines=${batch.size} words=${SummaryGate.countWords(said)} in ${ms}ms, first=${first / 1_000_000}ms, waiting=${lines.size}: $said > $text")
+            show(text, false)
+            live.update { calm(it).copy(stats = t("Traduction", "Translation", "Traducción") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
+            if (text.isNotEmpty() && Settings.prefs.value.voice) voice.say(text)
         }
 
         fun <T> read(samples: FloatArray, use: (com.k2fsa.sherpa.onnx.OfflineRecognizerResult) -> T): T {
@@ -192,7 +205,7 @@ class ListenService : Service() {
             val text = Direct.text(words)
             if (text.none { it.isLetter() }) return
             val p = Settings.prefs.value
-            val card = Card(System.nanoTime(), System.currentTimeMillis(), "", SummaryGate.mentions(text, p.name), text, p.from, p.to, direct = true, waiting = true)
+            val card = Card(System.nanoTime(), System.currentTimeMillis(), "", SummaryGate.mentions(text, p.name), text, p.from, p.to, direct = true, waiting = !now.closed)
             cards.update { (it + card).takeLast(KEEP) }
             lines += card
             // Far too late to be useful: keep what was said, without its translation.
@@ -206,10 +219,11 @@ class ListenService : Service() {
         /** Live mode: reads what is being said once more. Returns false when there is nothing new to read. */
         fun follow(): Boolean {
             val u = open ?: utterances.poll()?.also { open = it; before = emptyList(); readAt = 0 } ?: return false
-            val done = u.done // Before the samples, so that the end is never missed.
+            val done = u.done || !now.micOpen // Before the samples, so that the end is never missed.
+            val length = u.length
+            if (!done && (length < Direct.MIN_SECONDS * RATE || length - readAt < Direct.step(cost) * RATE)) return false
             val sound = u.samples()
             val seconds = sound.size.toDouble() / RATE
-            if (!done && (seconds < Direct.MIN_SECONDS || (sound.size - readAt).toDouble() / RATE < Direct.step(cost))) return false
             readAt = sound.size
             try {
                 val t0 = System.nanoTime()
@@ -224,7 +238,7 @@ class ListenService : Service() {
                     val cut = ((words[n].start - .1f) * RATE).toInt().coerceIn(0, sound.size)
                     u.drop(cut); readAt -= cut
                 }
-                live.update { it.copy(saying = if (done) "" else Direct.text(before), stats = if (n > 0) it.stats else t("Écoute", "Heard", "Escucha") + " : ${"%.1f".format(seconds)} s > ${"%.1f".format(cost)} s") }
+                live.update { it.copy(notice = "", saying = if (done) "" else Direct.text(before), stats = if (n > 0) it.stats else t("Écoute", "Heard", "Escucha") + " : ${"%.1f".format(seconds)} s > ${"%.1f".format(cost)} s") }
             } finally { if (done) { open = null; hearing.decrementAndGet() } }
             return true
         }
@@ -259,7 +273,7 @@ class ListenService : Service() {
                 val manual = summariseNow
                 val ask = synchronized(gateLock) {
                     gate.pace = Settings.prefs.value.pace
-                    if (live0) null else if (manual) { summariseNow = false; gate.takeNow() } else gate.poll(now.clock, now.speaking || hearing.get() > 0)
+                    if (manual) { summariseNow = false; gate.takeNow() } else if (live0 && Settings.prefs.value.direct) null else gate.poll(now.clock, now.speaking || hearing.get() > 0)
                 }
                 if (ask == null && !live0) { Thread.sleep(50); continue }
                 if (ask != null) live.update { it.copy(thinking = true) }
@@ -271,7 +285,8 @@ class ListenService : Service() {
                 } catch (t: Throwable) {
                     Log.e(TAG, "brain", t)
                     if (ask != null) synchronized(gateLock) { gate.giveBack(ask, failed = true) }
-                    live.update { it.copy(error = t.message ?: t.javaClass.simpleName, thinking = false) }
+                    complaint = t.message ?: t.javaClass.simpleName
+                    live.update { it.copy(error = complaint, thinking = false) }
                     // Wait longer after each failure; a wrong key is only tried again once the settings change.
                     val before = Settings.prefs.value
                     val until = System.currentTimeMillis() + minOf(60_000L, 2_000L shl minOf(failures++, 5))
@@ -298,7 +313,10 @@ class ListenService : Service() {
             earThread.start(); brainThread.start()
 
             var speech: Utterance? = null
+            var began = 0.0
+            var grace = 0
             var asLines = Settings.prefs.value.direct // Decided when someone starts talking, so that the mode can change at any time.
+            fun busy() = live.update { it.copy(error = t("Le téléphone est trop chargé, j'ai sauté un passage.", "The phone is too busy, I skipped a passage.", "El móvil va muy cargado, me he saltado un fragmento.")) }
             fun drain() {
                 while (!vad.empty()) {
                     val s = vad.front(); vad.pop()
@@ -311,7 +329,11 @@ class ListenService : Service() {
                 while (chunks.sumOf { it.end - it.start } > 90) {
                     chunks.poll() ?: break
                     hearing.decrementAndGet()
-                    live.update { it.copy(error = t("Le téléphone est trop chargé, j'ai sauté un passage.", "The phone is too busy, I skipped a passage.", "El móvil va muy cargado, me he saltado un fragmento.")) }
+                    busy()
+                }
+                while (utterances.sumOf { it.length } > 90 * RATE) {
+                    val old = utterances.firstOrNull { it.done } ?: break
+                    if (utterances.remove(old)) { hearing.decrementAndGet(); busy() }
                 }
             }
 
@@ -324,7 +346,7 @@ class ListenService : Service() {
                     src.read(pcm)
                     if (src.silenced != silenced) {
                         silenced = src.silenced
-                        live.update { it.copy(error = if (silenced) t("Une autre application utilise le micro. Je reprends dès qu'elle le libère.", "Another app is using the microphone. I will continue as soon as it is free.", "Otra aplicación está usando el micrófono. Sigo en cuanto lo suelte.") else null, talking = false, level = 0f) }
+                        live.update { it.copy(silenced = silenced, talking = false, level = 0f) }
                         if (silenced) { vad.flush(); drain(); now.speaking = false; speech?.end(); speech = null; recent.clear() }
                     }
                     if (silenced) continue // Time stands still for the gate: this is not a pause at the table.
@@ -333,13 +355,15 @@ class ListenService : Service() {
                     drain()
                     val was = now.speaking
                     now.speaking = vad.isSpeechDetected()
-                    if (now.speaking && !was) asLines = Settings.prefs.value.direct
+                    if (now.speaking && !was) { if (speech == null) asLines = Settings.prefs.value.direct; began = now.clock }
+                    // After fifteen seconds the detector stops at the smallest gap: people may well be in the middle of a sentence.
+                    if (!now.speaking && was) grace = if (now.clock - began >= LONGEST - 1) 12 else 0
                     recent += f
                     val u = speech
                     when {
-                        now.speaking && u != null -> u.add(f)
+                        u != null && (now.speaking || grace-- > 0) -> u.add(f)
+                        u != null -> { u.end(); speech = null; recent.clear() }
                         now.speaking && asLines && !was -> { speech = Utterance(recent.toList()).also { hearing.incrementAndGet(); utterances += it }; recent.clear() }
-                        !now.speaking && u != null -> { u.end(); speech = null; recent.clear() }
                     }
                     while (recent.size > 16) recent.removeFirst()
                     now.clock += BLOCK.toDouble() / RATE
@@ -364,13 +388,14 @@ class ListenService : Service() {
             }
         } finally {
             listening = false
+            now.closed = true
             now.micOpen = false
             brain = null
             shared = null
             b.close()
             voice.close()
-            cards.update { l -> if (l.none { it.waiting }) l else l.map { it.copy(waiting = false) } }
             listOf(earThread, brainThread).forEach { if (it.isAlive) it.join(20_000) }
+            cards.update { l -> if (l.none { it.waiting }) l else l.map { it.copy(waiting = false) } }
             if (!earThread.isAlive) { ear.release(); vad.release() }
         }
     }
@@ -391,6 +416,7 @@ class ListenService : Service() {
         const val RATE = 16000
         const val BLOCK = 512
         private const val KEEP = 1000
+        private const val LONGEST = 15f
         /** Debug only: listen without Gemma. */
         var fake = false
         val live = MutableStateFlow(Live())

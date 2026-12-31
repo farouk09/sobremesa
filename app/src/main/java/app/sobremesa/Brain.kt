@@ -23,6 +23,7 @@ private const val READY = 3
 private const val RESULT = 4
 private const val FAILED = 5
 private const val PLAIN = 6
+private const val PART = 7
 
 /**
  * Hosts Gemma in its own process. The native engine can crash or freeze during a long evening;
@@ -41,8 +42,12 @@ class BrainService : Service() {
                     if (gemma == null) gemma = Gemma(this, d.getString("path")!!)
                     Message.obtain(null, READY, m.arg1, Process.myPid()).apply { data = Bundle().apply { putString("where", gemma!!.where) } }
                 } else {
+                    var last = 0L
+                    val part = if (!d.getBoolean("direct")) null else { s: String ->
+                        if (System.nanoTime() - last > 80_000_000) { last = System.nanoTime(); reply.send(Message.obtain(null, PART, m.arg1, 0).apply { data = Bundle().apply { putString("text", s) } }) }
+                    }
                     val text = if (m.what == PLAIN) gemma!!.plain(d.getString("text")!!) else gemma!!.run(d.getString("text")!!,
-                        Brief(d.getString("name")!!, Detail.valueOf(d.getString("detail")!!), Lang.valueOf(d.getString("from")!!), Lang.valueOf(d.getString("to")!!), d.getBoolean("direct")))
+                        Brief(d.getString("name")!!, Detail.valueOf(d.getString("detail")!!), Lang.valueOf(d.getString("from")!!), Lang.valueOf(d.getString("to")!!), d.getBoolean("direct")), part)
                     Message.obtain(null, RESULT, m.arg1, 0).apply { data = Bundle().apply { putString("text", text) } }
                 }
             } catch (t: Throwable) {
@@ -85,7 +90,7 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
         override fun onServiceDisconnected(n: ComponentName?) { dead = true }
         override fun onBindingDied(n: ComponentName?) { dead = true }
 
-        fun ask(what: Int, data: Bundle, seconds: Int): Message {
+        fun ask(what: Int, data: Bundle, seconds: Int, onPart: ((String) -> Unit)? = null): Message {
             val end = System.nanoTime() + seconds * 1_000_000_000L
             val id = ++ticket
             var sent = false
@@ -100,6 +105,7 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
                 }
                 val a = answers.poll(100, TimeUnit.MILLISECONDS) ?: continue
                 if (a.arg1 != id) continue
+                if (a.what == PART) { onPart?.invoke(a.data.getString("text").orEmpty()); continue }
                 if (a.what == FAILED) throw IOException(a.data.getString("text"))
                 return a
             }
@@ -133,11 +139,11 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
     @Synchronized override fun prepare() { try { twice { connect() } } catch (t: Throwable) { reset(); throw t } }
 
     // The listening thread and a tap on « Traduire » may ask at the same time: one waits for the other.
-    @Synchronized override fun run(text: String, b: Brief, p: Prefs): String = twice {
+    @Synchronized override fun run(text: String, b: Brief, p: Prefs, onPart: ((String) -> Unit)?): String = twice {
         connect().ask(RUN, Bundle().apply {
             putString("text", text); putString("name", b.name); putString("detail", b.detail.name)
             putString("from", b.from.name); putString("to", b.to.name); putBoolean("direct", b.direct)
-        }, 60).data.getString("text").orEmpty()
+        }, 60, onPart).data.getString("text").orEmpty()
     }
 
     @Synchronized override fun plain(prompt: String, p: Prefs): String = twice {

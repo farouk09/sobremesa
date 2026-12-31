@@ -9,6 +9,7 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.SamplerConfig
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -21,7 +22,8 @@ interface Summarizer : AutoCloseable {
     val where: String
     /** Loads the model. Slow, and must return quickly once [close] is called. */
     fun prepare() {}
-    fun run(text: String, b: Brief, p: Prefs): String
+    /** [onPart] receives the answer while it is being written, from its beginning each time. */
+    fun run(text: String, b: Brief, p: Prefs, onPart: ((String) -> Unit)? = null): String
     /** A single question without examples, used to translate sentences on demand. */
     fun plain(prompt: String, p: Prefs): String
 }
@@ -52,7 +54,7 @@ class Gemma(c: Context, path: String) : AutoCloseable {
     private val greedy = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0)
 
     /** The instructions and examples are read once; each request then starts from a copy, which is much faster. */
-    fun run(text: String, b: Brief): String {
+    fun run(text: String, b: Brief, onPart: ((String) -> Unit)? = null): String {
         val key = b.toString()
         val from = base?.takeIf { baseKey == key } ?: run {
             base?.close(); base = null
@@ -64,7 +66,10 @@ class Gemma(c: Context, path: String) : AutoCloseable {
                 maxOutputToken = b.maxTokens,
             )).also { base = it; baseKey = key }
         }
-        return from.clone().use { it.sendMessage(text).toString() }.also { trying.delete() }
+        return from.clone().use { talk ->
+            if (onPart == null) talk.sendMessage(text).toString()
+            else StringBuilder().also { all -> runBlocking { talk.sendMessageAsync(text).collect { all.append(it.toString()); onPart(all.toString()) } } }.toString()
+        }.also { trying.delete() }
     }
 
     fun plain(prompt: String): String =
@@ -77,21 +82,23 @@ class Gemma(c: Context, path: String) : AutoCloseable {
 
 class GeminiSummarizer : Summarizer {
     override val where = "Internet"
+    @Volatile private var closed = false
 
     private fun part(t: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", t)))
 
-    override fun run(text: String, b: Brief, p: Prefs): String {
+    override fun run(text: String, b: Brief, p: Prefs, onPart: ((String) -> Unit)?): String {
         val contents = JSONArray()
         Prompt.examples(b).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
         contents.put(part(text).put("role", "user"))
         return call(JSONObject().put("systemInstruction", part(Prompt.system(b))).put("contents", contents), p)
             // Refused or empty: asking the same thing again would not help.
-            ?: t("Gemini n'a rien voulu dire de ce passage.", "Gemini would not say anything about this passage.", "Gemini no ha querido decir nada de este fragmento.")
+            ?: if (b.direct) "" else t("Gemini n'a rien voulu dire de ce passage.", "Gemini would not say anything about this passage.", "Gemini no ha querido decir nada de este fragmento.")
     }
 
     override fun plain(prompt: String, p: Prefs) = call(JSONObject().put("contents", JSONArray().put(part(prompt).put("role", "user"))), p) ?: throw IOException(t("Gemini n'a rien répondu", "Gemini did not answer", "Gemini no ha respondido"))
 
     private fun call(body: JSONObject, p: Prefs): String? {
+        if (closed) throw InterruptedException()
         if (p.apiKey.isBlank()) throw SettingsError(t("Il manque ta clé Gemini dans les réglages.", "Your Gemini key is missing in the settings.", "Falta tu clave de Gemini en los ajustes."))
         body.put("generationConfig", JSONObject().put("maxOutputTokens", 900)
             .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
@@ -121,13 +128,17 @@ class GeminiSummarizer : Summarizer {
         } finally { con.disconnect() }
     }
 
-    override fun close() {}
+    override fun close() { closed = true }
 }
 
 /** Debug only: stands in for Gemma in the emulator, which cannot run it. */
 class FakeSummarizer : Summarizer {
     override val where = "essai"
-    override fun run(text: String, b: Brief, p: Prefs): String { Thread.sleep(1200); return text.split(' ').joinToString(" ") { it.reversed() } }
+    override fun run(text: String, b: Brief, p: Prefs, onPart: ((String) -> Unit)?): String {
+        val out = text.split(' ').map { it.reversed() }
+        out.indices.forEach { Thread.sleep(1200L / out.size); onPart?.invoke(out.take(it + 1).joinToString(" ")) }
+        return out.joinToString(" ")
+    }
     override fun plain(prompt: String, p: Prefs) = run(prompt, p.brief, p)
     override fun close() {}
 }
