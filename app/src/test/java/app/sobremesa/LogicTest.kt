@@ -87,4 +87,64 @@ class LogicTest {
         assertEquals(Verdict.Say("Rien ne va plus au travail de Marta, elle démissionne en mars.", false),
             Prompt.parse("Rien ne va plus au travail de Marta, elle démissionne en mars."))
     }
+
+    @Test fun splitsAndAlignsSentences() {
+        assertEquals(listOf("¿Con Antonio?", "¡Qué va!", "Son 3.500 euros.", "Vale"), Prompt.sentences("¿Con Antonio? ¡Qué va! Son 3.500 euros. Vale"))
+        assertEquals(listOf("Avec Antonio ?", null, "Ça fait 3 500 €."), Prompt.parseTranslation("1. Avec Antonio ?\n3) Ça fait 3 500 €.", 3))
+    }
+
+    private fun f(n: String) = java.io.File("src/main/assets/$n").readLines().asSequence()
+    private val dico by lazy { Dico(f("dico.tsv"), f("formes.tsv"), f("verbes.tsv"), f("expressions.tsv")) }
+    private fun first(form: String) = dico.read(form).first().let { "${it.word.lemma} ${it.word.fr} | ${it.grammar}" }
+
+    @Test fun commonWordsHaveTheRightMeaning() {
+        mapOf("para" to "para", "una" to "una", "nada" to "nada", "así" to "así", "tengo" to "tener", "quiero" to "querer", "es" to "ser",
+            "debería" to "deber", "quisiera" to "querer", "hay" to "hay", "casa" to "casa", "compra" to "comprar", "vamos" to "ir").forEach { (f, l) -> assertEquals(f, l, dico.read(f).first().word.lemma) }
+        assertTrue(dico.read("vino").any { it.word.fr == "vin" })
+        assertEquals("salir sortir, partir | nous, présent ; nous, passé simple", first("salimos"))
+        assertEquals(listOf("quel culot"), dico.sayings(listOf("¡Qué cara más dura!")).map { it.fr })
+        assertTrue(dico.read("bronya").isEmpty()); assertTrue(dico.read("chirendito").isEmpty())
+    }
+
+    @Test fun understandsGluedPronouns() {
+        assertEquals("dar donner | un ordre, avec me et lo", first("dámelo"))
+        assertEquals("ayudar", dico.read("ayudarla").first().word.lemma)
+        assertEquals("ir", dico.read("vámonos").first().word.lemma)
+        assertEquals("preguntar", dico.read("Pregúntale").first().word.lemma)
+    }
+
+    @Test fun conjugatesIrregularVerbs() {
+        assertEquals(listOf("tengo", "tienes", "tiene", "tenemos", "tenéis", "tienen"), dico.conjugation("tener")!!["p"])
+        assertEquals(listOf("fui", "fuiste", "fue", "fuimos", "fuisteis", "fueron"), dico.conjugation("ir")!!["s"])
+        assertEquals("subjonctif présent", Reading.TENSES[dico.conjugation("salir")!!.entries.first { it.value[0] == "salga" }.key])
+    }
+
+    @Test fun teachesOnlyRealUsefulWords() {
+        val w = dico.teach("Oye, el sábado vamos a la playa de Bolonia. Hay que llevar la sombrilla y la nevera, y comemos en el chirendito con Carmen.", { false }, 9).map { it.word.lemma }
+        println("TEACH $w")
+        assertTrue("nevera" in w && "sombrilla" in w && "llevar" in w); assertEquals("hay que", w[0]); assertFalse("chirendito" in w || "carmen" in w || "ser" in w || "que" in w)
+    }
+
+    @Test fun prefersTheWordsOfTheStory() {
+        val w = dico.teach("Subo corriendo, llamo a su puerta, no contesta nadie, y el agua salía por la escalera. Llamé a los bomberos y rompieron la puerta.", { false }).map { it.word.lemma }
+        println("TEACH $w"); assertTrue("$w", w.none { it in setOf("ir", "hacer", "llamar", "salir") })
+        assertFalse(dico.teach("Los bomberos rompieron la puerta.", { it.lemma == "puerta" }).any { it.word.lemma == "puerta" })
+    }
+
+    @Test fun reviewIntervalsGrow() {
+        var n = Note("a", "la nevera", "frigo", "", Lang.ES)
+        n = n.answered(true, 0); assertEquals(Note.DAY, n.due)
+        n = n.answered(true, 0); assertEquals(3 * Note.DAY, n.due)
+        n = n.answered(false, 0); assertEquals(0, n.step); assertEquals(600_000L, n.due)
+        repeat(20) { n = n.answered(true, 0) }; assertEquals(90 * Note.DAY, n.due)
+    }
+
+    /** Writes the exact prompts for the bench in tools/, when asked to. */
+    @Test fun exportPrompts() {
+        val out = System.getenv("PROMPTS_OUT") ?: return
+        fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+        java.io.File(out).writeText(Lang.entries.flatMap { f -> Lang.entries.map { t -> Brief("Farouk", Detail.NORMAL, f, t) } }.joinToString(",\n", "{", "}") { b ->
+            q("${b.from}-${b.to}") + ":{\"system\":" + q(Prompt.system(b)) + ",\"examples\":[" + Prompt.examples(b).joinToString(",") { "[${q(it.first)},${q(it.second)}]" } + "]}"
+        })
+    }
 }

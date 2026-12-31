@@ -21,6 +21,8 @@ interface Summarizer : AutoCloseable {
     /** Loads the model. Slow, and must return quickly once [close] is called. */
     fun prepare() {}
     fun run(ask: SummaryGate.Ask, p: Prefs): String
+    /** A single question without examples, used to translate sentences on demand. */
+    fun plain(prompt: String, p: Prefs): String
 }
 
 /** The settings are wrong: trying again would not help until they change. */
@@ -43,21 +45,26 @@ class Gemma(c: Context, path: String) : AutoCloseable {
         where = name
     }
 
+    private val greedy = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0)
+
     /** The instructions and examples are read once; each request then starts from a copy, which is much faster. */
-    fun run(text: String, name: String, detail: Detail): String {
-        val key = "$name/$detail"
+    fun run(text: String, b: Brief): String {
+        val key = b.toString()
         val from = base?.takeIf { baseKey == key } ?: run {
             base?.close(); base = null
             engine.createConversation(ConversationConfig(
-                systemInstruction = Contents.of(Prompt.system(name, detail)),
-                initialMessages = Prompt.examples(name, detail).flatMap { (u, a) -> listOf(Message.user(u), Message.model(a)) },
-                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                systemInstruction = Contents.of(Prompt.system(b)),
+                initialMessages = Prompt.examples(b).flatMap { (u, a) -> listOf(Message.user(u), Message.model(a)) },
+                samplerConfig = greedy,
                 prefillPrefaceOnInit = true,
-                maxOutputToken = detail.maxTokens,
+                maxOutputToken = b.detail.maxTokens,
             )).also { base = it; baseKey = key }
         }
         return from.clone().use { it.sendMessage(text).toString() }
     }
+
+    fun plain(prompt: String): String =
+        engine.createConversation(ConversationConfig(samplerConfig = greedy, maxOutputToken = 600)).use { it.sendMessage(prompt).toString() }
 
     override fun close() { runCatching { base?.close() }; engine.close() }
 }
@@ -65,15 +72,21 @@ class Gemma(c: Context, path: String) : AutoCloseable {
 class GeminiSummarizer : Summarizer {
     override val where = "Internet"
 
+    private fun part(t: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", t)))
+
     override fun run(ask: SummaryGate.Ask, p: Prefs): String {
-        if (p.apiKey.isBlank()) throw SettingsError("Il manque ta clé Gemini dans les réglages.")
-        fun part(t: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", t)))
         val contents = JSONArray()
-        Prompt.examples(p.name, p.detail).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
+        Prompt.examples(p.brief).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
         contents.put(part(Prompt.user(ask)).put("role", "user"))
-        val body = JSONObject().put("systemInstruction", part(Prompt.system(p.name, p.detail))).put("contents", contents)
-            .put("generationConfig", JSONObject().put("maxOutputTokens", 600)
-                .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
+        return call(JSONObject().put("systemInstruction", part(Prompt.system(p.brief))).put("contents", contents), p)
+    }
+
+    override fun plain(prompt: String, p: Prefs) = call(JSONObject().put("contents", JSONArray().put(part(prompt).put("role", "user"))), p)
+
+    private fun call(body: JSONObject, p: Prefs): String {
+        if (p.apiKey.isBlank()) throw SettingsError("Il manque ta clé Gemini dans les réglages.")
+        body.put("generationConfig", JSONObject().put("maxOutputTokens", 900)
+            .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
         val con = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
             .openConnection() as HttpURLConnection
         try {

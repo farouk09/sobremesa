@@ -69,6 +69,9 @@ class MainActivity : ComponentActivity() {
         wav = i.getStringExtra("wav")
         i.getStringExtra("voice")?.let { v -> Settings.update { it.copy(voice = v == "on") }; Voice.testOnSpeaker = true }
         i.getStringExtra("name")?.let { v -> Settings.update { it.copy(name = v) } }
+        i.getStringExtra("from")?.let { v -> Settings.update { it.copy(from = Lang.valueOf(v)) } }
+        i.getStringExtra("to")?.let { v -> Settings.update { it.copy(to = Lang.valueOf(v)) } }
+        i.getStringExtra("learn")?.let { v -> Settings.update { it.copy(learn = v == "on") } }
         i.getStringExtra("engine")?.let { v -> Settings.update { it.copy(engine = Engine.valueOf(v)) } }
         when (i.getStringExtra("do")) {
             "download" -> startForegroundService(Intent(this, DownloadService::class.java))
@@ -92,12 +95,18 @@ private fun Root(start: () -> Unit) {
     val dl by DownloadService.state.collectAsState()
     var settings by remember { mutableStateOf(false) }
     val missing = remember(prefs.engine, dl.running, dl.error) { Models.missing(c, prefs.engine) }
+    var notes by remember { mutableStateOf(false) }
+    var card by remember { mutableStateOf<Card?>(null) }
     BackHandler(settings) { settings = false }
     Box(Modifier.fillMaxSize()) {
         when {
             settings -> SettingsScreen(prefs) { settings = false }
             missing.isNotEmpty() || dl.running -> SetupScreen(missing.sumOf { it.size }, dl, prefs) { settings = true }
-            else -> TableScreen(prefs, start) { settings = true }
+            else -> {
+                TableScreen(prefs, start, { settings = true }, { notes = true }) { card = it }
+                card?.let { PhraseScreen(it) { card = null } }
+                if (notes) CarnetScreen { notes = false }
+            }
         }
     }
 }
@@ -120,9 +129,9 @@ private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: (
             Title("Sobremesa") { TextButton(openSettings) { Text("Réglages") } }
             Column(Modifier.padding(horizontal = 24.dp)) {
                 Spacer(Modifier.height(20.dp))
-                Text("Ils parlent espagnol. Tu lis l'essentiel en français.", fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
+                Text("Ils parlent ${prefs.from.prompt}. Tu lis l'essentiel en ${prefs.to.prompt}.", fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text(if (prefs.engine == Engine.CLOUD) "Avec le moteur Internet, le son reste sur le téléphone et le texte espagnol part chez Google."
+                Text(if (prefs.engine == Engine.CLOUD) "Avec le moteur Internet, le son reste sur le téléphone et le texte entendu part chez Google."
                     else "Tu télécharges tout une seule fois. Ensuite, ça marche sans Internet et rien ne sort du téléphone.",
                     color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
                 Spacer(Modifier.height(24.dp))
@@ -148,22 +157,31 @@ private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: (
 }
 
 @Composable
-private fun TableScreen(prefs: Prefs, start: () -> Unit, openSettings: () -> Unit) {
+private fun TableScreen(prefs: Prefs, start: () -> Unit, openSettings: () -> Unit, openNotes: () -> Unit, openCard: (Card) -> Unit) {
     val c = LocalContext.current
     val live by ListenService.live.collectAsState()
     val cards by ListenService.cards.collectAsState()
     val list = rememberLazyListState()
+    var word by remember { mutableStateOf<String?>(null) }
+    val speaker = rememberSpeaker()
     // Follow the newest summary, unless the reader has scrolled back to an older one.
     val scope = rememberCoroutineScope()
     var following by remember { mutableStateOf(true) }
     val newest = cards.lastOrNull()?.id
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) -> if (!moving) following = !more } }
-    LaunchedEffect(newest) { if (newest != null && following) { list.scrollToItem(cards.size - 1); following = true } }
+    LaunchedEffect(newest, cards.lastOrNull()?.words?.size) { if (newest != null && following) { list.scrollToItem(cards.size - 1, 100_000); following = true } }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
             Title("Sobremesa") {
-                FilterChip(prefs.voice, { Settings.update { it.copy(voice = !it.voice) } }, { Text(if (prefs.voice) "Voix activée" else "Voix coupée") })
+                TextButton(openNotes) { Text("Carnet") }
                 TextButton(openSettings) { Text("Réglages") }
+            }
+            Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(prefs.voice, { Settings.update { it.copy(voice = !it.voice) } }, { Text(if (prefs.voice) "Voix activée" else "Voix coupée") })
+                if (prefs.hasWords) FilterChip(prefs.learn, {
+                    Settings.update { it.copy(learn = !it.learn) }
+                    if (Settings.prefs.value.learn) cards.takeLast(1).forEach { ListenService.addWords(it.id) }
+                }, { Text("J'apprends") })
             }
             if (cards.isEmpty()) Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.BottomStart) {
                 Text(when (live.phase) {
@@ -173,29 +191,30 @@ private fun TableScreen(prefs: Prefs, start: () -> Unit, openSettings: () -> Uni
                 }, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
             } else Box(Modifier.fillMaxSize()) {
               LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.Bottom)) {
-                items(cards, key = { it.id }) { CardRow(it, it === cards.last(), prefs.showSpanish) }
+                items(cards, key = { it.id }) { CardRow(it, it === cards.last(), prefs, { word = it }) { openCard(it) } }
               }
               if (!following) Button({ scope.launch { list.animateScrollToItem(cards.size - 1); following = true } }, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Text("Voir le dernier résumé") }
             }
         }
         Bottom(live, prefs, start) { ListenService.stop(c) }
     }
+    word?.let { WordSheet(it, speaker, live.phase != Phase.OFF && !Voice.headphones(c)) { word = null } }
 }
 
 private val clock = SimpleDateFormat("HH:mm", Locale.FRANCE)
 
 @Composable
-private fun CardRow(card: Card, latest: Boolean, spanish: Boolean) {
-    var open by remember { mutableStateOf(false) }
+private fun CardRow(card: Card, latest: Boolean, prefs: Prefs, openWord: (String) -> Unit, open: () -> Unit) {
     val box = if (card.forYou) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 4.dp)).background(Tone.Lemon) else Modifier
     val ink = if (card.forYou) Tone.Noche else Tone.Porcelain
     val soft = if (card.forYou) Tone.Noche.copy(alpha = .75f) else Tone.Sky
-    Column(Modifier.fillMaxWidth().then(box).clickable { open = !open }.then(if (card.forYou) Modifier.padding(20.dp) else Modifier)) {
+    Column(Modifier.fillMaxWidth().then(box).clickable(onClickLabel = "Voir ce qu'ils ont dit", onClick = open).then(if (card.forYou) Modifier.padding(20.dp) else Modifier)) {
         Text(if (card.forYou) "On te parle, ${clock.format(Date(card.time))}" else clock.format(Date(card.time)), color = soft, fontSize = 15.sp)
         Spacer(Modifier.height(2.dp))
         Text(card.text, fontSize = if (latest) 28.sp else 20.sp, lineHeight = if (latest) 35.sp else 27.sp,
             fontWeight = if (latest) FontWeight.Medium else FontWeight.Normal, color = if (latest || card.forYou) ink else ink.copy(alpha = .8f))
-        if (open || spanish) { Spacer(Modifier.height(8.dp)); Text(card.spanish, color = soft, fontSize = 16.sp, lineHeight = 22.sp) }
+        if (prefs.learn && card.words.isNotEmpty()) Words(card.words, ink, soft, openWord)
+        if (prefs.showSpanish) { Spacer(Modifier.height(8.dp)); Text(card.original, color = soft, fontSize = 16.sp, lineHeight = 22.sp) }
     }
 }
 
@@ -204,6 +223,7 @@ private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit
     val on = live.phase == Phase.ON
     Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         live.error?.let { Text(it, Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp), color = Tone.Tomato, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
+        if (live.phase == Phase.OFF) { Languages(prefs); Spacer(Modifier.height(10.dp)) }
         if (live.phase == Phase.OFF) Plate(0f, 0f, false, 200.dp, label = "Écouter", onClick = start)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Side(if (live.phase == Phase.STOPPING) "Quitter" else "Arrêter", true, stop)
@@ -267,13 +287,13 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
             NameField(p.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Montrer l'espagnol et les temps", fontWeight = FontWeight.Medium)
-                    Text("Utile pour comprendre d'où vient une erreur. Sinon, touche un résumé pour voir l'original.", color = Tone.Sky, fontSize = 14.sp)
+                    Text("Montrer l'original et les temps", fontWeight = FontWeight.Medium)
+                    Text("Utile pour comprendre d'où vient une erreur. Sinon, touche un résumé pour voir chaque phrase.", color = Tone.Sky, fontSize = 14.sp)
                 }
                 Switch(p.showSpanish, { v -> Settings.update { it.copy(showSpanish = v) } })
             }
             TextButton({ ListenService.cards.value = emptyList() }) { Text("Effacer les résumés affichés") }
-            Text("Version ${BuildConfig.VERSION_NAME}. Rien n'est enregistré : les résumés s'effacent quand l'application se ferme.", color = Tone.Sky, fontSize = 13.sp)
+            Text("Version ${BuildConfig.VERSION_NAME}. Les conversations ne sont pas enregistrées : elles s'effacent quand l'application se ferme. Seuls ton carnet et la liste des mots déjà montrés restent sur le téléphone.\nDictionnaire : Wiktionnaire et UniMorph, licence CC BY-SA.", color = Tone.Sky, fontSize = 13.sp)
         }
     }
 }

@@ -22,6 +22,7 @@ private const val RUN = 2
 private const val READY = 3
 private const val RESULT = 4
 private const val FAILED = 5
+private const val PLAIN = 6
 
 /**
  * Hosts Gemma in its own process. The native engine can crash or freeze during a long evening;
@@ -40,7 +41,8 @@ class BrainService : Service() {
                     if (gemma == null) gemma = Gemma(this, d.getString("path")!!)
                     Message.obtain(null, READY, m.arg1, Process.myPid()).apply { data = Bundle().apply { putString("where", gemma!!.where) } }
                 } else {
-                    val text = gemma!!.run(d.getString("text")!!, d.getString("name")!!, Detail.valueOf(d.getString("detail")!!))
+                    val text = if (m.what == PLAIN) gemma!!.plain(d.getString("text")!!) else gemma!!.run(d.getString("text")!!,
+                        Brief(d.getString("name")!!, Detail.valueOf(d.getString("detail")!!), Lang.valueOf(d.getString("from")!!), Lang.valueOf(d.getString("to")!!)))
                     Message.obtain(null, RESULT, m.arg1, 0).apply { data = Bundle().apply { putString("text", text) } }
                 }
             } catch (t: Throwable) {
@@ -125,12 +127,18 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
 
     private fun reset() { link?.drop(); link = null }
 
-    override fun prepare() { try { twice { connect() } } catch (t: Throwable) { reset(); throw t } }
+    @Synchronized override fun prepare() { try { twice { connect() } } catch (t: Throwable) { reset(); throw t } }
 
-    override fun run(ask: SummaryGate.Ask, p: Prefs): String = twice {
+    // The listening thread and a tap on « Traduire » may ask at the same time: one waits for the other.
+    @Synchronized override fun run(ask: SummaryGate.Ask, p: Prefs): String = twice {
         connect().ask(RUN, Bundle().apply {
             putString("text", Prompt.user(ask)); putString("name", p.name); putString("detail", p.detail.name)
+            putString("from", p.from.name); putString("to", p.to.name)
         }, 60).data.getString("text").orEmpty()
+    }
+
+    @Synchronized override fun plain(prompt: String, p: Prefs): String = twice {
+        connect().ask(PLAIN, Bundle().apply { putString("text", prompt) }, 60).data.getString("text").orEmpty()
     }
 
     override fun close() { closed = true; reset() }

@@ -1,0 +1,464 @@
+# mot	nature (n nom, v verbe, a adjectif, d adverbe, i interjection, x mot-outil)	genre	sens ; un tiret retire l'entrée
+# mots-outils
+el	x		le
+la	x		la; elle (objet)
+los	x		les
+las	x		les
+un	x		un
+una	x		une
+unos	x		des, quelques
+unas	x		des, quelques
+lo	x		le (objet); ce qui est
+le	x		lui, à lui
+les	x		leur, à eux
+se	x		se; lui, leur
+me	x		me
+te	x		te
+nos	x		nous (objet)
+os	x		vous (objet)
+yo	x		je, moi
+tú	x		tu, toi
+él	x		il, lui
+ella	x		elle
+usted	x		vous (politesse)
+ustedes	x		vous (politesse, plusieurs)
+nosotros	x		nous
+nosotras	x		nous (féminin)
+vosotros	x		vous (plusieurs amis)
+vosotras	x		vous (féminin)
+ellos	x		ils, eux
+ellas	x		elles
+ello	x		cela
+mí	x		moi (après préposition)
+ti	x		toi (après préposition)
+conmigo	x		avec moi
+contigo	x		avec toi
+sí	x		soi
+mi	x		mon, ma
+mis	x		mes
+tu	x		ton, ta
+tus	x		tes
+su	x		son, sa, leur, votre
+sus	x		ses, leurs, vos
+nuestro	x		notre
+nuestra	x		notre (féminin)
+nuestros	x		nos
+nuestras	x		nos (féminin)
+vuestro	x		votre
+vuestra	x		votre (féminin)
+mío	x		à moi, le mien
+mía	x		à moi, la mienne
+tuyo	x		à toi, le tien
+tuya	x		à toi, la tienne
+suyo	x		à lui, à elle, à eux
+suya	x		à lui, à elle, à eux
+que	x		que, qui
+qué	x		que, quoi, quel
+quien	x		qui, celui qui
+quién	x		qui ?
+quienes	x		ceux qui
+quiénes	x		qui ? (plusieurs)
+cual	x		lequel
+cuál	x		lequel ?, quel ?
+cuyo	x		dont
+esto	x		ceci, ça
+eso	x		ça, cela
+aquello	x		cela (loin)
+este	x		ce, cet (proche)
+esta	x		cette (proche)
+estos	x		ces (proches)
+estas	x		ces (proches)
+ese	x		ce, cet
+esa	x		cette
+esos	x		ces
+esas	x		ces
+aquel	x		ce, cet (loin)
+aquella	x		cette (loin)
+aquellos	x		ces (loin)
+aquellas	x		ces (loin)
+éste	x		celui-ci
+ésta	x		celle-ci
+de	x		de
+del	x		du (de + el)
+a	x		à
+al	x		au (a + el)
+en	x		en, dans, sur
+con	x		avec
+sin	x		sans
+por	x		par, pour, à cause de
+para	x		pour
+desde	x		depuis
+hasta	x		jusqu’à
+hacia	x		vers
+entre	x		entre
+sobre	x		sur; environ
+contra	x		contre
+durante	x		pendant
+según	x		selon
+tras	x		après, derrière
+ante	x		devant, face à
+bajo	x		sous
+excepto	x		sauf
+y	x		et
+e	x		et (devant i-)
+o	x		ou
+u	x		ou (devant o-)
+ni	x		ni
+pero	x		mais
+sino	x		mais plutôt
+mas	x		mais (littéraire)
+porque	x		parce que
+si	x		si
+aunque	x		bien que, même si
+pues	x		eh bien, donc
+como	x		comme
+mientras	x		pendant que
+cuando	x		quand
+donde	x		où
+algo	x		quelque chose
+nada	x		rien
+alguien	x		quelqu’un
+nadie	x		personne
+algún	x		un, quelque
+ningún	x		aucun
+cualquier	x		n’importe quel
+cualquiera	x		n’importe qui
+cada	x		chaque
+# noms, adjectifs et adverbes
+no	d		non; ne ... pas
+sí	d		oui
+qué	a		-
+ya	d		déjà; maintenant
+así	d		comme ça, ainsi
+así	a		-
+así	i		-
+nada	n		-
+o	d		-
+o	n		-
+él	n		-
+cómo	d		comment
+cuándo	n		-
+cuándo	d		quand ?
+dónde	d		où ?
+tan	d		si, tellement
+también	d		aussi
+tampoco	d		non plus
+quizás	d		peut-être
+quizá	d		peut-être
+entonces	d		alors
+incluso	a		-
+incluso	d		même
+bajo	d		-
+aun	d		même, encore
+luego	d		après, ensuite
+todavía	d		encore
+solo	d		seulement
+sólo	d		seulement
+sólo	n		-
+más	d		plus
+muy	d		très
+mucho	d		beaucoup
+mucho	a		beaucoup de
+poco	a		peu de
+poco	d		peu
+mejor	a		meilleur
+mejor	d		mieux
+mejor	n		-
+peor	a		pire
+bueno	a		bon
+buen	a		bon (devant un nom)
+bueno	i		bon, eh bien
+malo	a		mauvais, méchant
+malo	n		-
+mal	a		mauvais (devant un nom)
+mal	n	m	mal
+gran	a		grand (devant un nom)
+primer	a		premier (devant un nom)
+todo	a		tout
+cierto	d		-
+mayor	n		-
+mayor	a		plus grand, plus âgé
+menor	a		plus petit, plus jeune
+negro	a		noir
+blanco	a		blanc
+padre	a		-
+amigo	n	m	ami
+amigue	n		-
+hije	n		-
+hijo	n	m	fils, enfant
+hija	n	f	fille (enfant)
+hermane	n		-
+hermano	n	m	frère
+hermana	n	f	sœur
+tío	n	m	oncle; mec
+tía	n	f	tante; nana
+primo	n	m	cousin
+prima	n	f	cousine
+primo	a		-
+suegro	n	m	beau-père
+suegra	n	f	belle-mère
+cuñado	n	m	beau-frère
+cuñada	n	f	belle-sœur
+yerno	n	m	gendre
+nuera	n	f	belle-fille
+sobrino	n	m	neveu
+sobrina	n	f	nièce
+nieto	n	m	petit-fils
+nieta	n	f	petite-fille
+padres	n	m	parents
+novio	n	m	petit ami, fiancé
+novia	n	f	petite amie, fiancée
+niño	n	m	enfant, garçon
+niña	n	f	petite fille
+chico	n	m	garçon, gars
+chica	n	f	fille
+hombre	n	m	homme
+hombre	i		eh, voyons !
+vecino	n	m	voisin
+vecina	n	f	voisine
+vino	n	m	vin
+agua	n	f	eau
+cerveza	n	f	bière
+copa	n	f	verre à pied; coupe
+vaso	n	m	verre
+cena	n	f	dîner
+comida	n	f	repas; nourriture
+almuerzo	n	m	déjeuner
+desayuno	n	m	petit déjeuner
+merienda	n	f	goûter
+nevera	n	f	frigo; glacière
+sombrilla	n	f	parasol
+postre	n	m	dessert
+pescado	n	m	poisson
+carne	n	f	viande
+mesa	n	f	table
+cuenta	n	f	addition; compte
+compra	n	f	courses, achat
+cocina	n	f	cuisine
+cara	n	f	visage
+cara	a		-
+caro	a		cher
+coche	n	m	voiture
+noche	n	f	nuit, soir
+tarde	n	f	après-midi, soir
+tarde	a		-
+tarde	d		tard
+mañana	n	f	matin
+mañana	d		demain
+tiempo	n	m	temps
+rato	n	m	moment
+vez	n	f	fois
+gente	n	f	gens
+dinero	n	m	argent
+trabajo	n	m	travail
+partido	n	m	match; parti politique
+partido	a		-
+nombre	n	m	nom, prénom
+apellido	n	m	nom de famille
+playa	n	f	plage
+chiringuito	n	m	restaurant de plage
+escalera	n	f	escalier; échelle
+noticia	n	f	nouvelle, info
+sitio	n	m	endroit, place
+cosa	n	f	chose
+verdad	n	f	vérité
+razón	n	f	raison
+ganas	n	f	envie
+gana	n	f	envie
+suerte	n	f	chance
+cuidado	n	m	soin, prudence
+susto	n	m	frayeur
+broma	n	f	blague
+tontería	n	f	bêtise
+película	n	f	film
+habitación	n	f	chambre, pièce
+piso	n	m	appartement; étage
+pueblo	n	m	village; peuple
+joven	a		jeune
+joven	n		jeune
+listo	a		prêt; malin
+seguro	a		sûr
+seguro	n	m	assurance
+seguro	d		sûrement
+equipo	n	m	équipe; matériel
+toma	n		-
+cerca	n		-
+cerca	d		près
+habla	n		-
+llama	n		-
+espera	n	f	attente
+trata	n		-
+he	d		-
+era	n		-
+haya	n		-
+ama	n		-
+pasa	n		-
+haz	n		-
+saber	n		-
+poder	n	m	pouvoir
+deber	n	m	devoir
+querer	n		-
+estar	n		-
+ser	n	m	être (nom)
+decir	n		-
+comer	n		-
+son	n		-
+sobre	n	m	enveloppe
+para	n		-
+paso	a		-
+paso	n	m	pas; passage
+solo	a		seul
+solo	n		-
+sentido	n	m	sens
+claro	n		-
+claro	a		clair
+claro	d		bien sûr
+tanto	n		-
+tanto	a		tant de, autant de
+tanto	d		tant, autant
+serio	n		-
+hecho	n	m	fait
+hecho	a		fait
+dicho	n		-
+visto	a		-
+real	n		-
+auto	n	m	voiture (Amérique latine)
+mano	i		-
+mala	n		-
+vaya	a		-
+vaya	i		ça alors, eh bien !
+venga	i		allez !
+vale	i		d’accord
+vale	n		-
+oye	i		dis donc, écoute !
+mira	i		regarde, tiens !
+anda	i		ça alors ! allez !
+joder	i		putain !
+madre	n	f	mère
+padre	n	m	père
+quedo	a		-
+ido	a		-
+puesto	a		mis, posé
+mierda	n	f	merde
+cuatro	n		-
+dos	n		-
+tres	n		-
+cinco	n		-
+seis	n		-
+dado	n	m	dé
+calle	n	f	rue
+derecho	a		droit
+derecha	n	f	droite
+izquierda	n	f	gauche
+izquierdo	a		gauche
+sueño	n	m	rêve; sommeil
+obra	n	f	œuvre; chantier
+rodilla	n	f	genou
+grave	a		grave
+guapo	a		beau
+guapa	n		-
+bonito	a		joli
+rico	a		riche; délicieux
+contento	a		content
+cansado	a		fatigué
+enfadado	a		fâché
+embarazada	a		enceinte
+pesado	a		lourd; pénible
+raro	a		bizarre
+largo	a		long
+ordenador	n	m	ordinateur
+móvil	n	m	téléphone portable
+dulce	n	m	sucrerie
+dulce	a		sucré; doux
+# verbes
+ser	v		être (identité, caractère)
+estar	v		être (état, lieu)
+tener	v		avoir
+haber	v		avoir (auxiliaire); hay : il y a
+ir	v		aller
+venir	v		venir
+querer	v		vouloir; aimer
+poder	v		pouvoir
+deber	v		devoir
+hacer	v		faire
+poner	v		mettre, poser
+decir	v		dire
+dar	v		donner
+ver	v		voir
+saber	v		savoir
+quedar	v		rester; se donner rendez-vous; quedarse : rester
+creer	v		croire
+pasar	v		passer; se passer
+dejar	v		laisser; arrêter de
+llevar	v		porter, emmener; llevarse bien : s’entendre bien
+traer	v		apporter
+esperar	v		attendre; espérer
+recordar	v		se souvenir, rappeler
+acordar	v		décider ensemble; acordarse : se souvenir
+gustar	v		plaire (me gusta : j’aime)
+encontrar	v		trouver
+sentir	v		sentir; regretter
+sentar	v		asseoir; aller bien à
+llamar	v		appeler
+contar	v		raconter; compter
+volver	v		revenir, retourner; volver a : refaire
+salir	v		sortir, partir
+coger	v		prendre, attraper
+echar	v		jeter, verser; echar de menos : manquer
+tomar	v		prendre; boire, manger
+parecer	v		sembler
+pedir	v		demander, commander
+preguntar	v		demander (poser une question)
+soler	v		avoir l’habitude de
+valer	v		valoir
+tardar	v		mettre du temps
+cenar	v		dîner
+comer	v		manger; déjeuner
+probar	v		goûter; essayer
+apetecer	v		faire envie
+casar	v		marier; casarse : se marier
+enfadar	v		fâcher; enfadarse : se fâcher
+enterar	v		enterarse : apprendre, se rendre compte
+olvidar	v		oublier
+sacar	v		sortir, tirer
+quitar	v		enlever
+meter	v		mettre dedans
+caer	v		tomber; caer bien : être sympathique
+reservar	v		réserver
+operar	v		opérer
+alquilar	v		louer
+molar	v		plaire, être cool (familier)
+flipar	v		halluciner (familier)
+charlar	v		bavarder
+brindar	v		trinquer
+aprobar	v		réussir un examen; approuver
+suspender	v		rater un examen; suspendre
+perder	v		perdre; rater
+tocar	v		toucher; jouer (musique); me toca : c’est mon tour
+jugar	v		jouer
+necesitar	v		avoir besoin de
+importar	v		avoir de l’importance; déranger
+matar	v		tuer
+cuidar	v		prendre soin de
+divertir	v		amuser; divertirse : s’amuser
+callar	v		se taire
+asir	v		-
+parir	v		accoucher
+unir	v		unir
+nadar	v		nager
+cargar	v		charger
+despertar	v		réveiller; despertarse : se réveiller
+acostar	v		coucher; acostarse : se coucher
+levantar	v		lever; levantarse : se lever
+andar	v		marcher
+mudar	v		changer; mudarse : déménager
+acabar	v		finir; acabar de : venir de
+intentar	v		essayer
+conseguir	v		réussir à, obtenir
+bajar	v		descendre, baisser
+subir	v		monter
+ayudar	v		aider
+arreglar	v		réparer, arranger
+romper	v		casser
+hay	x		il y a
+londres	n	m	-

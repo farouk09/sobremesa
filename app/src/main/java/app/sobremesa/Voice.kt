@@ -8,10 +8,9 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.speech.tts.TextToSpeech
-import java.util.Locale
 
 /**
- * Reads summaries in French, only into earphones: on the loudspeaker the whole table would hear them,
+ * Reads summaries in the reader's language, only into earphones: on the loudspeaker the whole table would hear them,
  * and the microphone would pick up the app's own voice.
  */
 class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
@@ -24,9 +23,10 @@ class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
 
     private fun setup(status: Int) {
         if (status != TextToSpeech.SUCCESS) return onProblem("La synthèse vocale du téléphone ne démarre pas.")
-        val lang = tts.setLanguage(Locale.FRANCE)
+        val to = Settings.prefs.value.to
+        val lang = tts.setLanguage(to.locale)
         if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED)
-            return onProblem("La voix française manque. Installe-la dans les paramètres de synthèse vocale du téléphone.")
+            return onProblem("Il manque la voix en ${to.prompt}. Installe-la dans les paramètres de synthèse vocale du téléphone.")
         tts.setSpeechRate(1.1f)
         tts.setAudioAttributes(MEDIA)
         ready = true
@@ -34,6 +34,7 @@ class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
 
     fun say(text: String) {
         if (!ready || !(headphones(c) || testOnSpeaker)) return
+        tts.language = Settings.prefs.value.to.locale
         if (!tts.isSpeaking) queued = 0
         // Too far behind the table: drop the old ones and read the latest.
         val mode = if (queued >= 2) { queued = 0; TextToSpeech.QUEUE_FLUSH } else TextToSpeech.QUEUE_ADD
@@ -47,7 +48,7 @@ class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
 
     companion object {
         var testOnSpeaker = false
-        private val MEDIA = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        val MEDIA = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         private val EARS = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID)
         /** Where sound really goes, not just what is connected. */

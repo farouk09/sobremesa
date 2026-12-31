@@ -33,7 +33,7 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.max
 
-data class Card(val id: Long, val time: Long, val text: String, val forYou: Boolean, val spanish: String)
+data class Card(val id: Long, val time: Long, val text: String, val forYou: Boolean, val original: String, val from: Lang, val to: Lang, val words: List<Found> = emptyList())
 
 enum class Phase { OFF, LOADING, ON, STOPPING }
 
@@ -114,6 +114,7 @@ class ListenService : Service() {
             transducer = OfflineTransducerModelConfig(encoder = File(dir, "encoder.int8.onnx").path,
                 decoder = File(dir, "decoder.int8.onnx").path, joiner = File(dir, "joiner.int8.onnx").path),
             tokens = File(dir, "tokens.txt").path, modelType = "nemo_transducer", numThreads = 4)))
+        Tutor.freeAndWait()
         val b = Models.brain(prefs0.engine)?.let { RemoteGemma(this, Models.file(this, it).path) } ?: GeminiSummarizer()
         brain = b
         val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
@@ -137,8 +138,10 @@ class ListenService : Service() {
                 Verdict.Wait -> { if (manual) live.update { it.copy(notice = "L'histoire n'est pas finie") }; return false }
                 Verdict.Nothing -> if (manual) live.update { it.copy(notice = "Rien d'important") }
                 is Verdict.Say -> {
-                    cards.update { (it + Card(System.nanoTime(), System.currentTimeMillis(), v.text, v.forYou, ask.text)).takeLast(500) }
-                    if (Settings.prefs.value.voice) voice.say(if (v.forYou) "On te parle. ${v.text}" else v.text)
+                    val card = Card(System.nanoTime(), System.currentTimeMillis(), v.text, v.forYou, ask.text, p.from, p.to)
+                    cards.update { (it + card).takeLast(500) }
+                    if (Settings.prefs.value.voice) voice.say(if (v.forYou) "${p.to.calling} ${v.text}" else v.text)
+                    if (p.learn) addWords(card.id)
                 }
             }
             return true
@@ -195,6 +198,7 @@ class ListenService : Service() {
         try {
             live.update { it.copy(loading = "Je réveille le traducteur. La première fois, ça peut prendre une minute.") }
             b.prepare()
+            shared = b
             if (!listening) return
             if (BuildConfig.DEBUG) Log.i(TAG, "ready engine=${prefs0.engine} on=${b.where}")
             if (stress > 0) { // Debug only: the native engine has known crashes after many requests.
@@ -259,6 +263,7 @@ class ListenService : Service() {
             listening = false
             now.micOpen = false
             brain = null
+            shared = null
             b.close()
             voice.close()
             listOf(earThread, brainThread).forEach { if (it.isAlive) it.join(20_000) }
@@ -284,6 +289,17 @@ class ListenService : Service() {
         val live = MutableStateFlow(Live())
         val cards = MutableStateFlow<List<Card>>(emptyList())
         @Volatile var summariseNow = false
+        @Volatile var shared: Summarizer? = null
+
+        /** Adds the useful words under a summary that is already on screen. */
+        fun addWords(id: Long) {
+            val d = Dico.ready ?: return
+            val card = cards.value.find { it.id == id && it.words.isEmpty() && it.from == Lang.ES && it.to == Lang.FR } ?: return
+            val found = d.teach(card.original, Carnet::skip)
+            Carnet.offered(found)
+            if (BuildConfig.DEBUG) Log.i(TAG, "words: " + found.joinToString { "${it.form} > ${it.word.withArticle} = ${it.word.fr}" })
+            cards.update { l -> l.map { if (it.id == id) it.copy(words = found) else it } }
+        }
         fun start(c: Context, wav: String? = null, stress: Int = 0) =
             c.startForegroundService(Intent(c, ListenService::class.java).putExtra("wav", wav).putExtra("stress", stress))
         fun stop(c: Context) { c.startService(Intent(c, ListenService::class.java).setAction(STOP)) }
