@@ -58,6 +58,8 @@ class BrainService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        // Stopped on purpose while loading: that says nothing about the GPU.
+        if (gemma == null) Gemma.gpuMark(this).delete()
         // Gives all the memory back at once, and never waits for a frozen native call.
         Process.killProcess(Process.myPid())
     }

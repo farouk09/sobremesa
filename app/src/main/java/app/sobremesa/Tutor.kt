@@ -89,7 +89,7 @@ class Speaker(private val c: Context) : AutoCloseable {
     fun say(text: String, lang: Lang) {
         if (blocked()) return
         val go: () -> Unit = {
-            if (tts.setLanguage(lang.locale) >= TextToSpeech.LANG_AVAILABLE) {
+            if (tts.speakOffline(lang.locale) >= TextToSpeech.LANG_AVAILABLE) {
                 tts.setSpeechRate(.85f); tts.setAudioAttributes(Voice.MEDIA)
                 tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word")
             } else android.widget.Toast.makeText(c, t("Il manque la voix en ${lang.prompt}. Installe-la dans les paramètres de synthèse vocale.", "The ${lang.label} voice is missing. Install it in the text-to-speech settings."), android.widget.Toast.LENGTH_LONG).show()

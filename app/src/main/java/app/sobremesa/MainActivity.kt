@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
             "stress" -> ListenService.start(this, stress = 120)
             "stop" -> ListenService.stop(this)
             "now" -> ListenService.summariseNow = true
+            "translate" -> ListenService.cards.value.lastOrNull()?.let { Tutor.translate(this, it) }
             // Shows a given summary, to try the screens without the models: --es sum, --es said, --es lines "one|two".
             "card" -> Settings.prefs.value.let { p ->
                 val c = Card(System.nanoTime(), System.currentTimeMillis(), i.getStringExtra("sum").orEmpty(), i.hasExtra("called"), i.getStringExtra("said").orEmpty(), p.from, p.to)
