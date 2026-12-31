@@ -106,6 +106,7 @@ class ListenService : Service() {
     }
 
     private fun session(wav: String?, stress: Int) {
+        Tutor.release()
         val dir = Models.dir(this)
         val prefs0 = Settings.prefs.value
         val vad = Vad(assets, VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "silero_vad.onnx", threshold = 0.4f,
@@ -114,7 +115,6 @@ class ListenService : Service() {
             transducer = OfflineTransducerModelConfig(encoder = File(dir, "encoder.int8.onnx").path,
                 decoder = File(dir, "decoder.int8.onnx").path, joiner = File(dir, "joiner.int8.onnx").path),
             tokens = File(dir, "tokens.txt").path, modelType = "nemo_transducer", numThreads = 4)))
-        Tutor.freeAndWait()
         val b = Models.brain(prefs0.engine)?.let { RemoteGemma(this, Models.file(this, it).path) } ?: GeminiSummarizer()
         brain = b
         val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
@@ -141,7 +141,7 @@ class ListenService : Service() {
                     val card = Card(System.nanoTime(), System.currentTimeMillis(), v.text, v.forYou, ask.text, p.from, p.to)
                     cards.update { (it + card).takeLast(500) }
                     if (Settings.prefs.value.voice) voice.say(if (v.forYou) "${p.to.calling} ${v.text}" else v.text)
-                    if (p.learn) addWords(card.id)
+                    if (Settings.prefs.value.learn) addWords(card.id)
                 }
             }
             return true
@@ -197,6 +197,7 @@ class ListenService : Service() {
 
         try {
             live.update { it.copy(loading = t("Je réveille le traducteur. La première fois, ça peut prendre une minute.", "Waking up the translator. The first time, it can take a minute.")) }
+            if (!listening) return
             b.prepare()
             shared = b
             if (!listening) return

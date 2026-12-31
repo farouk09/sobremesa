@@ -97,7 +97,7 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
                 }
             }
         }
-        if (lesson.lines.size < said.size) Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (lesson.lines.count { it != null } < said.size) Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             lesson.error?.let { Text(it, color = Tone.Tomato, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp)) }
             Button({ Tutor.translate(c, card) }, Modifier.fillMaxWidth().height(60.dp), enabled = !lesson.busy,
                 colors = ButtonDefaults.buttonColors(disabledContainerColor = Tone.Azul, disabledContentColor = Tone.Porcelain)) {
@@ -173,11 +173,12 @@ fun CarnetScreen(close: () -> Unit) {
     val notes by Carnet.notes.collectAsState()
     val live by ListenService.live.collectAsState()
     var queue by remember { mutableStateOf<List<String>?>(null) }
+    var turn by remember { mutableIntStateOf(0) }
     val speaker = rememberSpeaker()
     val muted = live.phase != Phase.OFF && !Voice.headphones(c)
     BackHandler { if (queue != null) queue = null else close() }
     val due = notes.filter { it.due <= System.currentTimeMillis() }
-    queue?.let { q -> Review(q, notes, speaker, muted, { queue = q.drop(1) + listOf(q[0]).filter { _ -> !it } }) { queue = null }; return }
+    queue?.let { q -> Review(q, notes, turn, speaker, muted, { knew -> turn++; queue = if (knew) q.drop(1) else q.drop(1) + q[0] }) { queue = null }; return }
     Column(Modifier.fillMaxSize().background(Tone.Azul)) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
             Top(t("Carnet", "Notebook"), close)
@@ -206,9 +207,9 @@ fun CarnetScreen(close: () -> Unit) {
 }
 
 @Composable
-private fun Review(queue: List<String>, notes: List<Note>, speaker: Speaker, muted: Boolean, next: (Boolean) -> Unit, close: () -> Unit) {
+private fun Review(queue: List<String>, notes: List<Note>, turn: Int, speaker: Speaker, muted: Boolean, next: (Boolean) -> Unit, close: () -> Unit) {
     val note = notes.find { it.id == queue.firstOrNull() }
-    var shown by remember(queue) { mutableStateOf(false) }
+    var shown by remember(turn) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Tone.Azul)) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
             Top(if (note == null) t("C'est fini", "All done") else if (queue.size == 1) t("Dernière carte", "Last card") else t("Encore ${queue.size}", "${queue.size} to go"), close)

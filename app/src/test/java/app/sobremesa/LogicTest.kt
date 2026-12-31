@@ -134,10 +134,14 @@ class LogicTest {
     @Test fun reviewIntervalsGrow() {
         var n = Note("a", "la nevera", "frigo", "", Lang.ES)
         n = n.answered(true, 0); assertEquals(Note.DAY, n.due)
-        n = n.answered(true, 0); assertEquals(3 * Note.DAY, n.due)
+        assertEquals("early answers do not count", n, n.answered(true, 5))
+        n = n.answered(true, n.due); assertEquals(4 * Note.DAY, n.due)
         n = n.answered(false, 0); assertEquals(0, n.step); assertEquals(600_000L, n.due)
-        repeat(20) { n = n.answered(true, 0) }; assertEquals(90 * Note.DAY, n.due)
+        repeat(20) { n = n.answered(true, n.due) }
+        val last = n.due; assertEquals(last + 90 * Note.DAY, n.answered(true, last).due)
     }
+
+    @Test fun oneSentenceNeedsNoNumber() = assertEquals(listOf("Avec Antonio ?"), Prompt.parseTranslation("Avec Antonio ?", 1))
 
     /** Writes the exact prompts for the bench in tools/, when asked to. */
     @Test fun exportPrompts() {

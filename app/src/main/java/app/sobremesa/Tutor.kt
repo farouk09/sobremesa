@@ -14,46 +14,66 @@ data class Lesson(val busy: Boolean = false, val lines: List<String?> = emptyLis
 object Tutor {
     val lessons = MutableStateFlow<Map<Long, Lesson>>(emptyMap())
     private val work = Executors.newSingleThreadScheduledExecutor()
-    private var own: Summarizer? = null
+    @Volatile private var own: Summarizer? = null
     private var uses = 0
 
     fun translate(c: Context, card: Card) {
-        if (lessons.value[card.id]?.busy == true) return
+        val before = lessons.value[card.id]
+        if (before?.busy == true) return
         fun put(l: Lesson) = lessons.update { (it + (card.id to l)).entries.toList().takeLast(100).associate { e -> e.key to e.value } }
-        put(Lesson(busy = true))
+        val said = Prompt.sentences(card.original)
+        // Only what is still missing: after a failure, the lines already there stay.
+        val lines = MutableList(said.size) { before?.lines?.getOrNull(it) }
+        put(Lesson(busy = true, lines = lines.toList()))
         work.execute {
-            val said = Prompt.sentences(card.original)
-            val p = Settings.prefs.value
-            val done = mutableListOf<String?>()
             try {
-                val b = brain(c.applicationContext, p)
-                val t0 = System.nanoTime()
                 // A few at a time: a small model loses count in long lists, and the first lines appear sooner.
-                said.chunked(8).forEach { part ->
-                    done += Prompt.parseTranslation(b.plain(Prompt.translate(part, card.from, card.to, if (card.from == Lang.ES && card.to == Lang.FR) Dico.ready?.sayings(part).orEmpty() else emptyList()), p), part.size)
-                    put(Lesson(busy = done.size < said.size, lines = done.toList()))
+                said.indices.filter { lines[it] == null }.chunked(8).forEach { part ->
+                    val text = part.map { said[it] }
+                    val help = if (card.from == Lang.ES && card.to == Lang.FR) Dico.ready?.sayings(text).orEmpty() else emptyList()
+                    val raw = ask(c.applicationContext, Prompt.translate(text, card.from, card.to, help))
+                    Prompt.parseTranslation(raw, part.size).forEachIndexed { i, t -> if (t != null) lines[part[i]] = t }
+                    put(Lesson(busy = true, lines = lines.toList()))
                 }
-                if (BuildConfig.DEBUG) Log.i(ListenService.TAG, "translated ${said.size} sentences in ${(System.nanoTime() - t0) / 1_000_000}ms: $done")
-            } catch (t: Throwable) {
-                Log.e(ListenService.TAG, "tutor", t)
-                put(Lesson(lines = done.toList(), error = if (t is SettingsError) t.message else t("La traduction n'a pas marché. Réessaie.", "The translation failed. Try again.")))
+                if (BuildConfig.DEBUG) Log.i(ListenService.TAG, "translated: $lines")
+                put(Lesson(lines = lines.toList(), error = if (null in lines) t("Il manque des phrases. Réessaie.", "Some sentences are missing. Try again.") else null))
+            } catch (e: Throwable) {
+                Log.e(ListenService.TAG, "tutor", e)
+                put(Lesson(lines = lines.toList(), error = if (e is SettingsError) e.message else t("La traduction n'a pas marché. Réessaie.", "The translation failed. Try again.")))
             }
             val turn = ++uses
-            work.schedule({ if (turn == uses) free() }, 60, TimeUnit.SECONDS)
+            work.schedule({ if (turn == uses) { own?.close(); own = null } }, 60, TimeUnit.SECONDS)
         }
+    }
+
+    /** Listening may start or stop at any time and take the model away: then ask again with the next one. */
+    private fun ask(c: Context, prompt: String): String {
+        repeat(4) {
+            val p = Settings.prefs.value
+            try { return brain(c, p).plain(prompt, p) } catch (_: InterruptedException) { Thread.sleep(300) }
+        }
+        throw java.io.IOException("interrupted too often")
     }
 
     private fun brain(c: Context, p: Prefs): Summarizer {
         if (p.engine == Engine.CLOUD) return GeminiSummarizer()
-        // Listening is starting: it owns the model, so wait for it instead of loading a second one.
-        while (ListenService.live.value.phase == Phase.LOADING) Thread.sleep(200)
-        if (ListenService.live.value.phase != Phase.OFF) ListenService.shared?.let { return it }
-        return own ?: RemoteGemma(c, Models.file(c, Models.brain(p.engine)!!).path).also { it.prepare(); own = it }
+        while (true) {
+            when (ListenService.live.value.phase) {
+                Phase.ON -> ListenService.shared?.let { return it }
+                Phase.OFF -> {
+                    val b = own ?: RemoteGemma(c, Models.file(c, Models.brain(p.engine)!!).path).also { own = it }
+                    // Listening may have started meanwhile: only one model fits in memory.
+                    if (ListenService.live.value.phase == Phase.OFF) return b
+                    release()
+                }
+                else -> {}
+            }
+            Thread.sleep(200)
+        }
     }
 
-    /** Called before listening starts, so that only one model is ever in memory. */
-    fun free() { own?.close(); own = null }
-    fun freeAndWait() { work.submit { free() }.get(90, TimeUnit.SECONDS) }
+    /** Called when listening starts. Never waits: a running request stops by itself and goes on later. */
+    fun release() { val b = own; own = null; b?.close() }
 }
 
 /** Says a word or a sentence in the language of the table. */

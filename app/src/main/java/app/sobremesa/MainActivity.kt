@@ -104,8 +104,9 @@ private fun Root(start: () -> Unit) {
             missing.isNotEmpty() || dl.running -> SetupScreen(missing.sumOf { it.size }, dl, prefs) { settings = true }
             else -> {
                 TableScreen(prefs, start, { settings = true }, { notes = true }) { card = it }
-                card?.let { PhraseScreen(it) { card = null } }
-                if (notes) CarnetScreen { notes = false }
+                // A Surface keeps the touches: nothing underneath may start the microphone.
+                card?.let { Surface(color = Tone.Azul) { PhraseScreen(it) { card = null } } }
+                if (notes) Surface(color = Tone.Azul) { CarnetScreen { notes = false } }
             }
         }
     }

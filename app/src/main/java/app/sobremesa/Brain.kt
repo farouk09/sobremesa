@@ -119,7 +119,7 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
         where = a.data.getString("where").orEmpty()
     }
 
-    private fun <T> twice(block: () -> T): T = try { block() } catch (e: InterruptedException) { throw e } catch (e: Exception) {
+    private fun <T> twice(block: () -> T): T = try { block() } catch (e: InterruptedException) { reset(); throw e } catch (e: Exception) {
         Log.w(ListenService.TAG, "restarting summariser: ${e.message}")
         reset(); Thread.sleep(500)
         try { block() } catch (e2: Exception) { reset(); throw e2 }
