@@ -11,6 +11,7 @@ import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.SamplerConfig
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -29,6 +30,7 @@ interface Summarizer : AutoCloseable {
 class SettingsError(message: String) : IOException(message)
 
 class Gemma(c: Context, path: String) : AutoCloseable {
+    private val trying = gpuMark(c)
     private val engine: LlmEngine
     val where: String
     private var base: Conversation? = null
@@ -38,9 +40,11 @@ class Gemma(c: Context, path: String) : AutoCloseable {
         fun open(b: Backend) = LlmEngine(EngineConfig(modelPath = path, backend = b, maxNumTokens = 2048, cacheDir = c.cacheDir.path))
             .also { e -> try { e.initialize() } catch (t: Throwable) { runCatching { e.close() }; throw t } }
         var name = "GPU"
-        engine = try { open(Backend.GPU()) } catch (t: Throwable) {
+        // On some phones the GPU driver crashes or fails on the first request. The mark is still there then: use the processor this time.
+        val failed = trying.delete()
+        engine = try { if (failed) throw IOException("failed last time"); trying.createNewFile(); open(Backend.GPU()) } catch (t: Throwable) {
             Log.w(ListenService.TAG, "no GPU: ${t.message}")
-            name = "CPU"; open(Backend.CPU(threadCount = 4))
+            trying.delete(); name = "CPU"; open(Backend.CPU(threadCount = 4))
         }
         where = name
     }
@@ -60,13 +64,15 @@ class Gemma(c: Context, path: String) : AutoCloseable {
                 maxOutputToken = b.detail.maxTokens,
             )).also { base = it; baseKey = key }
         }
-        return from.clone().use { it.sendMessage(text).toString() }
+        return from.clone().use { it.sendMessage(text).toString() }.also { trying.delete() }
     }
 
     fun plain(prompt: String): String =
-        engine.createConversation(ConversationConfig(samplerConfig = greedy, maxOutputToken = 600)).use { it.sendMessage(prompt).toString() }
+        engine.createConversation(ConversationConfig(samplerConfig = greedy, maxOutputToken = 600)).use { it.sendMessage(prompt).toString() }.also { trying.delete() }
 
     override fun close() { runCatching { base?.close() }; engine.close() }
+
+    companion object { fun gpuMark(c: Context) = File(c.cacheDir, "gpu-try") }
 }
 
 class GeminiSummarizer : Summarizer {
@@ -79,12 +85,14 @@ class GeminiSummarizer : Summarizer {
         Prompt.examples(p.brief).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
         contents.put(part(Prompt.user(ask)).put("role", "user"))
         return call(JSONObject().put("systemInstruction", part(Prompt.system(p.brief))).put("contents", contents), p)
+            // Refused or empty: asking the same thing again would not help.
+            ?: t("Gemini n'a rien voulu dire de ce passage.", "Gemini would not say anything about this passage.")
     }
 
-    override fun plain(prompt: String, p: Prefs) = call(JSONObject().put("contents", JSONArray().put(part(prompt).put("role", "user"))), p)
+    override fun plain(prompt: String, p: Prefs) = call(JSONObject().put("contents", JSONArray().put(part(prompt).put("role", "user"))), p) ?: throw IOException(t("Gemini n'a rien répondu", "Gemini did not answer"))
 
-    private fun call(body: JSONObject, p: Prefs): String {
-        if (p.apiKey.isBlank()) throw SettingsError("Il manque ta clé Gemini dans les réglages.")
+    private fun call(body: JSONObject, p: Prefs): String? {
+        if (p.apiKey.isBlank()) throw SettingsError(t("Il manque ta clé Gemini dans les réglages.", "Your Gemini key is missing in the settings."))
         body.put("generationConfig", JSONObject().put("maxOutputTokens", 900)
             .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
         val con = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
@@ -100,16 +108,16 @@ class GeminiSummarizer : Summarizer {
             val code = con.responseCode
             if (code != 200) {
                 val err = con.errorStream?.bufferedReader()?.readText().orEmpty()
-                if ("API_KEY_INVALID" in err || code == 401 || code == 403) throw SettingsError("La clé Gemini est refusée. Vérifie-la dans les réglages.")
+                if ("API_KEY_INVALID" in err || code == 401 || code == 403) throw SettingsError(t("La clé Gemini est refusée. Vérifie-la dans les réglages.", "The Gemini key was refused. Check it in the settings."))
                 throw IOException(when {
-                    code == 429 -> "Limite gratuite de Gemini atteinte. Repasse sur un moteur du téléphone."
-                    else -> "Gemini a répondu $code"
+                    code == 429 -> t("Limite gratuite de Gemini atteinte. Repasse sur un moteur du téléphone.", "Free Gemini limit reached. Switch back to an engine on the phone.")
+                    else -> t("Gemini a répondu $code", "Gemini answered $code")
                 })
             }
             val parts = JSONObject(con.inputStream.bufferedReader().readText()).optJSONArray("candidates")
-                ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: throw IOException("Gemini n'a rien répondu")
+                ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return null
             return (0 until parts.length()).map { parts.getJSONObject(it) }.filterNot { it.optBoolean("thought") }
-                .joinToString("") { it.optString("text") }
+                .joinToString("") { it.optString("text") }.ifBlank { null }
         } finally { con.disconnect() }
     }
 

@@ -44,13 +44,13 @@ class SummaryGate(var pauseSec: Double = 1.8) {
     fun takeNow(): Ask? = if (buffer.isEmpty()) null else take(true)
 
     /** The story is not finished, or the request failed: keep what was said, up to [MAX_WORDS]. */
-    fun giveBack(ask: Ask) {
+    fun giveBack(ask: Ask, failed: Boolean = false) {
         val more = buffer.isNotEmpty()
         val all = (listOf(ask.text) + buffer).joinToString(" ").split(' ').filter { it.isNotEmpty() }
         buffer.clear()
         buffer += all.takeLast(MAX_WORDS).joinToString(" ")
         bufferStart = ask.start
-        fresh = more
+        fresh = more || failed // A failed request must be tried again even if nobody speaks.
         lastChance = !ask.forced
     }
 

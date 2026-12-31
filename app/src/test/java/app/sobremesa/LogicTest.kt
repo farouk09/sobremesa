@@ -119,6 +119,37 @@ class LogicTest {
         assertEquals("subjonctif présent", Reading.TENSES[dico.conjugation("salir")!!.entries.first { it.value[0] == "salga" }.key])
     }
 
+    @Test fun aFailedRequestIsTriedAgainInSilence() {
+        val g = SummaryGate(1.8)
+        g.onSpeech("el sábado vamos a la playa de Bolonia y salimos a las diez de la mañana", 0.0, 5.0)
+        val ask = g.poll(12.0, false)!!
+        g.giveBack(ask); assertNull(g.poll(30.0, false))
+        g.giveBack(ask, failed = true); assertNotNull(g.poll(31.0, false))
+    }
+
+    @Test fun setPhrasesNeedTheirContext() {
+        fun say(s: String) = dico.sayings(listOf(s)).map { it.lemma }
+        assertEquals(listOf("qué va"), say("¡Qué va! No me gusta."))
+        assertTrue(say("¿Qué va a hacer Antonio?").isEmpty())
+        assertEquals(listOf("ya está"), say("Bueno, ya está."))
+        assertTrue(say("Antonio ya está en Cádiz.").isEmpty())
+        assertEquals(listOf("cada vez más"), say("Está cada vez más caro."))
+        assertEquals(listOf("en casa de"), say("Cenamos en casa de Carmen."))
+        assertTrue(say("No me enteré de nada.").isEmpty())
+    }
+
+    @Test fun familyAndPoliteOrders() {
+        for (w in listOf("hermana", "hija", "cuñada", "vecina", "tía")) assertEquals(w, dico.read(w).first().word.lemma)
+        for ((f, l) in listOf("abuelos" to "abuelo", "suegros" to "suegro", "novios" to "novio")) assertEquals(l, dico.read(f).first().word.lemma)
+        assertEquals("sentar", dico.read("siéntese").first().word.lemma)
+        assertEquals("sentar", dico.read("sentaos").first().word.lemma)
+        assertEquals("decir", dico.read("dígame").first().word.lemma)
+        assertEquals("ir", dico.read("vete").first().word.lemma)
+        val rude = dico.teach("Eres un cabrón, te lo dije en la playa.", { false }, 9).map { it.word.lemma }
+        assertFalse("cabrón" in rude)
+        assertEquals("mañana.d", dico.teach("Nos vamos mañana.", { false }, 9).first { it.form == "mañana" }.word.key)
+    }
+
     @Test fun teachesOnlyRealUsefulWords() {
         val w = dico.teach("Oye, el sábado vamos a la playa de Bolonia. Hay que llevar la sombrilla y la nevera, y comemos en el chirendito con Carmen.", { false }, 9).map { it.word.lemma }
         println("TEACH $w")
@@ -134,10 +165,14 @@ class LogicTest {
     @Test fun reviewIntervalsGrow() {
         var n = Note("a", "la nevera", "frigo", "", Lang.ES)
         n = n.answered(true, 0); assertEquals(Note.DAY, n.due)
-        n = n.answered(true, 0); assertEquals(3 * Note.DAY, n.due)
+        assertEquals("early answers do not count", n, n.answered(true, 5))
+        n = n.answered(true, n.due); assertEquals(4 * Note.DAY, n.due)
         n = n.answered(false, 0); assertEquals(0, n.step); assertEquals(600_000L, n.due)
-        repeat(20) { n = n.answered(true, 0) }; assertEquals(90 * Note.DAY, n.due)
+        repeat(20) { n = n.answered(true, n.due) }
+        val last = n.due; assertEquals(last + 90 * Note.DAY, n.answered(true, last).due)
     }
+
+    @Test fun oneSentenceNeedsNoNumber() = assertEquals(listOf("Avec Antonio ?"), Prompt.parseTranslation("Avec Antonio ?", 1))
 
     /** Writes the exact prompts for the bench in tools/, when asked to. */
     @Test fun exportPrompts() {

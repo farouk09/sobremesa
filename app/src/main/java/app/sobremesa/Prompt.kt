@@ -1,9 +1,11 @@
 package app.sobremesa
 
-enum class Detail(val label: String, val rule: String, val maxTokens: Int) {
-    SHORT("Très court", "Écris en français correct une seule phrase, 20 mots maximum", 130),
-    NORMAL("Normal", "Écris 1 ou 2 phrases courtes en français correct", 260),
-    LONG("Détaillé", "Écris 3 ou 4 phrases courtes en français correct", 320),
+enum class Detail(private val name_: () -> String, val rule: String, val maxTokens: Int) {
+    SHORT({ t("Très court", "Very short") }, "Écris en français correct une seule phrase, 20 mots maximum", 130),
+    NORMAL({ "Normal" }, "Écris 1 ou 2 phrases courtes en français correct", 260),
+    LONG({ t("Détaillé", "Detailed") }, "Écris 3 ou 4 phrases courtes en français correct", 320);
+
+    val label get() = name_()
 }
 
 sealed interface Verdict {
@@ -63,6 +65,7 @@ Tu es professeur de langue. Tu traduis du ${from.prompt} vers le ${to.prompt}, p
     /** Null where the model skipped a line, so that a translation never sits under the wrong sentence. */
     fun parseTranslation(raw: String, n: Int): List<String?> {
         val found = Regex("(?m)^\\s*[*]*(\\d+)[.)][*]*\\s*(.+)$").findAll(raw).associate { it.groupValues[1].toInt() to it.groupValues[2].trim().trim('*') }
+        if (found.isEmpty() && n == 1 && raw.isNotBlank()) return listOf(raw.trim())
         return List(n) { found[it + 1]?.takeIf(String::isNotBlank) }
     }
 
