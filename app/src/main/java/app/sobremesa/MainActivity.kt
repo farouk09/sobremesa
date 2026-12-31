@@ -146,6 +146,7 @@ private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: (
                     color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
                 Spacer(Modifier.height(24.dp))
                 NameField(prefs.name)
+                if (prefs.engine != Engine.CLOUD && remember { Models.tooSmall(c) }) { Spacer(Modifier.height(12.dp)); Text(t("Ce téléphone a moins de 8 Go de mémoire : les résumés risquent d'être très lents ou de s'arrêter.", "This phone has less than 8 GB of memory: summaries may be very slow, or stop."), color = Tone.Tomato) }
                 dl.error?.let { Spacer(Modifier.height(12.dp)); Text(it, color = Tone.Tomato) }
                 if (metered && !dl.running) { Spacer(Modifier.height(12.dp)); Text(t("Tu es sur le réseau mobile. Passe en Wi-Fi si ton forfait est limité.", "You are on mobile data. Switch to Wi-Fi if your plan is limited."), color = Tone.Tomato) }
                 Spacer(Modifier.height(20.dp))

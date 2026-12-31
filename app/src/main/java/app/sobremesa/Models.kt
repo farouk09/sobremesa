@@ -31,8 +31,11 @@ object Models {
     fun needed(e: Engine) = ear + listOfNotNull(brain(e))
 
     /** The larger model needs a 12 GB phone, which reports a little less. */
-    fun fitsPrecise(c: Context) = android.app.ActivityManager.MemoryInfo()
-        .also { c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem > 10_000_000_000L
+    fun fitsPrecise(c: Context) = memory(c) > 10_000_000_000L
+    /** Phones sold with 8 GB report a little over 7. */
+    fun tooSmall(c: Context) = memory(c) < 6_500_000_000L
+    private fun memory(c: Context) = android.app.ActivityManager.MemoryInfo()
+        .also { c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem
 
     fun dir(c: Context) = File(c.getExternalFilesDir(null) ?: c.filesDir, "models").apply { mkdirs() }
     fun file(c: Context, m: ModelFile) = File(dir(c), m.name)

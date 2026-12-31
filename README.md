@@ -41,9 +41,10 @@ It understands and writes **Spanish, English, French, German, Italian, Portugues
 
 You need Android 13, about **8 GB of memory** and 5 GB of free space.
 
-1. Download `sobremesa.apk` from the [latest release](https://github.com/farouk09/sobremesa/releases/latest) and open it.
-2. In the app, download the models once, on Wi-Fi: 3.2 GB.
-3. Put the phone in the middle of the table and tap the plate.
+1. On Samsung, *Auto Blocker* may stop apps from outside the store: switch it off in *Settings > Security and privacy*, install, switch it back on.
+2. Download `sobremesa.apk` from the [latest release](https://github.com/farouk09/sobremesa/releases/latest) and open it.
+3. In the app, download the models once, on Wi-Fi: 3.2 GB.
+4. Put the phone in the middle of the table and tap the plate.
 
 | Phone tried | Memory | Summary after a pause |
 |---|---|---|
@@ -65,7 +66,7 @@ Tried another one? [Tell us how it went](https://github.com/farouk09/sobremesa/i
 - **It mixes up who did what.** It hears words, not faces. Check anything that matters: a price, a time, a promise.
 - **It is slower with the screen off.** Android gives it fewer processor cores: count two to three times longer.
 
-**Be a good guest:** tell people the phone is listening. In many countries you must, and it is a nicer dinner.
+**Be a good guest:** tell people the phone is listening. In many countries you must, and it is a nicer dinner. [What the app keeps and sends](docs/privacy.md).
 
 ## Build it
 
