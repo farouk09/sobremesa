@@ -22,11 +22,11 @@ class Voice(private val c: Context, private val onProblem: (String) -> Unit) {
     init { c.registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)) }
 
     private fun setup(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return onProblem("La synthèse vocale du téléphone ne démarre pas.")
+        if (status != TextToSpeech.SUCCESS) return onProblem(t("La synthèse vocale du téléphone ne démarre pas.", "The phone's text-to-speech does not start."))
         val to = Settings.prefs.value.to
         val lang = tts.setLanguage(to.locale)
         if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED)
-            return onProblem("Il manque la voix en ${to.prompt}. Installe-la dans les paramètres de synthèse vocale du téléphone.")
+            return onProblem(t("Il manque la voix en ${to.prompt}. Installe-la dans les paramètres de synthèse vocale du téléphone.", "The ${to.label} voice is missing. Install it in the phone's text-to-speech settings."))
         tts.setSpeechRate(1.1f)
         tts.setAudioAttributes(MEDIA)
         ready = true

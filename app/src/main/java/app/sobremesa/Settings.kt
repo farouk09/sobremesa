@@ -5,10 +5,16 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-enum class Engine(val label: String, val hint: String) {
-    FAST("Rapide, sur le téléphone", "Gemma E2B. Hors ligne, gratuit, sans limite."),
-    PRECISE("Précis, sur le téléphone", "Gemma E4B. Plus juste, plus lent. Conseillé avec 12 Go de mémoire."),
-    CLOUD("Internet (clé Gemini)", "Le texte entendu et ton prénom partent chez Google, jamais le son."),
+/** Interface texts: French on a French phone, English elsewhere. */
+fun t(fr: String, en: String) = if (java.util.Locale.getDefault().language == "fr") fr else en
+
+enum class Engine(private val names: () -> Pair<String, String>) {
+    FAST({ t("Rapide, sur le téléphone", "Fast, on the phone") to t("Gemma E2B. Hors ligne, gratuit, sans limite.", "Gemma E2B. Offline, free, no limit.") }),
+    PRECISE({ t("Précis, sur le téléphone", "Precise, on the phone") to t("Gemma E4B. Plus juste, plus lent. Conseillé avec 12 Go de mémoire.", "Gemma E4B. More accurate, slower. For phones with 12 GB of memory.") }),
+    CLOUD({ t("Internet (clé Gemini)", "Internet (Gemini key)") to t("Le texte entendu et ton prénom partent chez Google, jamais le son.", "What was heard, as text, and your first name go to Google. Never the sound.") });
+
+    val label get() = names().first
+    val hint get() = names().second
 }
 
 data class Prefs(
@@ -19,8 +25,8 @@ data class Prefs(
     val voice: Boolean = false,
     val showSpanish: Boolean = false,
     val apiKey: String = "",
-    val from: Lang = Lang.ES,
-    val to: Lang = Lang.FR,
+    val from: Lang = if (Lang.phone == Lang.ES) Lang.EN else Lang.ES,
+    val to: Lang = Lang.phone,
     val learn: Boolean = false,
 ) {
     val brief get() = Brief(name, detail, from, to)

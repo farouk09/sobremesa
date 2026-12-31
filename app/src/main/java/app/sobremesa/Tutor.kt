@@ -36,7 +36,7 @@ object Tutor {
                 if (BuildConfig.DEBUG) Log.i(ListenService.TAG, "translated ${said.size} sentences in ${(System.nanoTime() - t0) / 1_000_000}ms: $done")
             } catch (t: Throwable) {
                 Log.e(ListenService.TAG, "tutor", t)
-                put(Lesson(lines = done.toList(), error = if (t is SettingsError) t.message else "La traduction n'a pas marché. Réessaie."))
+                put(Lesson(lines = done.toList(), error = if (t is SettingsError) t.message else t("La traduction n'a pas marché. Réessaie.", "The translation failed. Try again.")))
             }
             val turn = ++uses
             work.schedule({ if (turn == uses) free() }, 60, TimeUnit.SECONDS)
@@ -71,7 +71,7 @@ class Speaker(private val c: Context) : AutoCloseable {
             if (tts.setLanguage(lang.locale) >= TextToSpeech.LANG_AVAILABLE) {
                 tts.setSpeechRate(.85f); tts.setAudioAttributes(Voice.MEDIA)
                 tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word")
-            } else android.widget.Toast.makeText(c, "Il manque la voix en ${lang.prompt}. Installe-la dans les paramètres de synthèse vocale.", android.widget.Toast.LENGTH_LONG).show()
+            } else android.widget.Toast.makeText(c, t("Il manque la voix en ${lang.prompt}. Installe-la dans les paramètres de synthèse vocale.", "The ${lang.label} voice is missing. Install it in the text-to-speech settings."), android.widget.Toast.LENGTH_LONG).show()
         }
         if (ready) go() else waiting = go
     }

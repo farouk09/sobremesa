@@ -84,7 +84,7 @@ class GeminiSummarizer : Summarizer {
     override fun plain(prompt: String, p: Prefs) = call(JSONObject().put("contents", JSONArray().put(part(prompt).put("role", "user"))), p)
 
     private fun call(body: JSONObject, p: Prefs): String {
-        if (p.apiKey.isBlank()) throw SettingsError("Il manque ta clé Gemini dans les réglages.")
+        if (p.apiKey.isBlank()) throw SettingsError(t("Il manque ta clé Gemini dans les réglages.", "Your Gemini key is missing in the settings."))
         body.put("generationConfig", JSONObject().put("maxOutputTokens", 900)
             .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
         val con = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
@@ -100,14 +100,14 @@ class GeminiSummarizer : Summarizer {
             val code = con.responseCode
             if (code != 200) {
                 val err = con.errorStream?.bufferedReader()?.readText().orEmpty()
-                if ("API_KEY_INVALID" in err || code == 401 || code == 403) throw SettingsError("La clé Gemini est refusée. Vérifie-la dans les réglages.")
+                if ("API_KEY_INVALID" in err || code == 401 || code == 403) throw SettingsError(t("La clé Gemini est refusée. Vérifie-la dans les réglages.", "The Gemini key was refused. Check it in the settings."))
                 throw IOException(when {
-                    code == 429 -> "Limite gratuite de Gemini atteinte. Repasse sur un moteur du téléphone."
-                    else -> "Gemini a répondu $code"
+                    code == 429 -> t("Limite gratuite de Gemini atteinte. Repasse sur un moteur du téléphone.", "Free Gemini limit reached. Switch back to an engine on the phone.")
+                    else -> t("Gemini a répondu $code", "Gemini answered $code")
                 })
             }
             val parts = JSONObject(con.inputStream.bufferedReader().readText()).optJSONArray("candidates")
-                ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: throw IOException("Gemini n'a rien répondu")
+                ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: throw IOException(t("Gemini n'a rien répondu", "Gemini did not answer"))
             return (0 until parts.length()).map { parts.getJSONObject(it) }.filterNot { it.optBoolean("thought") }
                 .joinToString("") { it.optString("text") }
         } finally { con.disconnect() }

@@ -1,9 +1,11 @@
 package app.sobremesa
 
-enum class Detail(val label: String, val rule: String, val maxTokens: Int) {
-    SHORT("Très court", "Écris en français correct une seule phrase, 20 mots maximum", 130),
-    NORMAL("Normal", "Écris 1 ou 2 phrases courtes en français correct", 260),
-    LONG("Détaillé", "Écris 3 ou 4 phrases courtes en français correct", 320),
+enum class Detail(private val name_: () -> String, val rule: String, val maxTokens: Int) {
+    SHORT({ t("Très court", "Very short") }, "Écris en français correct une seule phrase, 20 mots maximum", 130),
+    NORMAL({ "Normal" }, "Écris 1 ou 2 phrases courtes en français correct", 260),
+    LONG({ t("Détaillé", "Detailed") }, "Écris 3 ou 4 phrases courtes en français correct", 320);
+
+    val label get() = name_()
 }
 
 sealed interface Verdict {
