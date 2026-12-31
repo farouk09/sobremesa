@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import kotlinx.coroutines.flow.update
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -79,6 +81,13 @@ class MainActivity : ComponentActivity() {
             "stress" -> ListenService.start(this, stress = 120)
             "stop" -> ListenService.stop(this)
             "now" -> ListenService.summariseNow = true
+            // Shows a given summary, to try the screens without the models: --es sum, --es said, --es lines "one|two".
+            "card" -> Settings.prefs.value.let { p ->
+                val c = Card(System.nanoTime(), System.currentTimeMillis(), i.getStringExtra("sum").orEmpty(), i.hasExtra("called"), i.getStringExtra("said").orEmpty(), p.from, p.to)
+                ListenService.cards.update { it + c }
+                i.getStringExtra("lines")?.let { l -> Tutor.lessons.update { it + (c.id to Lesson(lines = l.split('|'))) } }
+                if (p.learn) ListenService.addWords(c.id)
+            }
         }
     }
 
@@ -103,7 +112,7 @@ private fun Root(start: () -> Unit) {
             settings -> SettingsScreen(prefs) { settings = false }
             missing.isNotEmpty() || dl.running -> SetupScreen(missing.sumOf { it.size }, dl, prefs) { settings = true }
             else -> {
-                TableScreen(prefs, start, { settings = true }, { notes = true }) { card = it }
+                Box(if (card != null || notes) Modifier.clearAndSetSemantics {} else Modifier) { TableScreen(prefs, start, { settings = true }, { notes = true }) { card = it } }
                 // A Surface keeps the touches: nothing underneath may start the microphone.
                 card?.let { Surface(color = Tone.Azul) { PhraseScreen(it) { card = null } } }
                 if (notes) Surface(color = Tone.Azul) { CarnetScreen { notes = false } }

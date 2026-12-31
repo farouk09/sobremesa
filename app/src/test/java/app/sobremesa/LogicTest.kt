@@ -148,6 +148,9 @@ class LogicTest {
         val rude = dico.teach("Eres un cabrón, te lo dije en la playa.", { false }, 9).map { it.word.lemma }
         assertFalse("cabrón" in rude)
         assertEquals("mañana.d", dico.teach("Nos vamos mañana.", { false }, 9).first { it.form == "mañana" }.word.key)
+        assertEquals("mañana.n", dico.teach("Nos vemos por la mañana.", { false }, 9).first { it.form == "mañana" }.word.key)
+        assertTrue(dico.sayings(listOf("Vamos a ver a mis abuelos.")).none { it.lemma == "vamos a ver" })
+        assertEquals("sentar", dico.read("siéntate").first().word.lemma)
     }
 
     @Test fun teachesOnlyRealUsefulWords() {

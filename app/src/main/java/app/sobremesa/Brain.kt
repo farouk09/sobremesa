@@ -112,6 +112,7 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
     }
 
     private fun connect(): Link = link ?: Link().also { l ->
+        if (closed) throw InterruptedException()
         link = l
         if (!c.bindService(Intent(c, BrainService::class.java), l, Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT)) throw IOException(t("Le résumeur ne démarre pas", "The summariser does not start"))
         val a = l.ask(INIT, Bundle().apply { putString("path", path) }, 180)

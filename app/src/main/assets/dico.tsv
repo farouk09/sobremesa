@@ -85,6 +85,7 @@ cosa	n	f	chose	670527
 solo	a		seul	667305
 llamar	v		appeler	656814
 día	n	m	jour, journée	638135
+ese	x		ce, cet	624206
 usted	x		vous (politesse)	618845
 hombre	n	m	homme	601710
 hola	i		salut	601524
@@ -104,7 +105,6 @@ dónde	d		où ?	539644
 año	n	m	année, an	537458
 encontrar	v		trouver	533433
 favor	n	m	faveur, service	530967
-chico	a		petit	528493
 algo	d		un peu	519597
 algo	x		quelque chose	519597
 mí	x		moi (après préposition)	515656
@@ -144,7 +144,7 @@ mirar	v		regarder; avoir pour but, viser	404740
 ni	x		ni	401981
 oír	v		entendre, ouïr	394998
 gracias	i		merci	389752
-gracias	n	f	merci (formule de remerciement)	389752
+gracias	n	F	merci (formule de remerciement)	389752
 mis	x		mes	385799
 poco	a		peu de	376214
 seguro	a		sûr	367165
@@ -165,10 +165,9 @@ ellos	x		ils, eux	323893
 escuchar	v		écouter	316937
 momento	n	m	moment	316669
 perder	v		perdre; rater	315586
+chico	n	m	garçon, gars	315018
 acabar	v		finir; acabar de : venir de	314915
-ese	n	f	lettre s	313978
 después	d		après	311501
-ese	x		ce, cet	310518
 problema	n	m	problème	310102
 hora	n	f	heure	306725
 entonces	d		alors	304970
@@ -190,6 +189,7 @@ tus	x		tes	271678
 vale	i		d’accord	268917
 allí	d		là-bas, là (loin du locuteur)	267216
 menos	d		moins	263838
+chica	n	f	fille	262678
 importar	v		avoir de l’importance; déranger	260665
 gran	a		grand (devant un nom)	257649
 crear	v		créer	255377
@@ -449,7 +449,7 @@ mentir	v		mentir	85413
 raro	a		bizarre	85245
 película	n	f	film	84981
 probablemente	d		probablement	84912
-padres	n	m	parents	84856
+padres	n	M	parents	84856
 diferente	a		différent	84501
 millón	n	m	million	84180
 dólar	n	m	dollar	84133
@@ -522,9 +522,9 @@ duro	a		dur; rude, difficile, pénible	72497
 invitar	v		inviter	72386
 tonto	a		idiot, sot, stupide, bête	72198
 referir	v		rapporter, référer	71914
-médico	a		médical	71864
 mensaje	n	m	message	70655
 resto	n	m	reste	70598
+médico	n	m	docteur et doctoresse, médecin	70537
 hospital	n	m	hôpital	70247
 odiar	v		haïr	70078
 increíble	a		incroyable	69763
@@ -535,7 +535,6 @@ mal	d		mal, pas bien; mal, contrairement aux attentes	68936
 apostar	v		parier	68909
 anoche	d		hier soir	68871
 error	n	m	erreur	68839
-aquel	a		ce, cet	68715
 caballero	n	m	gentilhomme; monsieur	68570
 pesar	v		peser	68410
 cuál	a		quel	68204
@@ -698,7 +697,6 @@ público	a		public	48220
 detective	n	m	détective	48064
 broma	n	f	blague	48016
 horrible	a		horrible, affreux	47658
-chica	n	f	fille	47539
 peligroso	a		dangereux, périlleux	47497
 cometer	v		commettre	47495
 espera	n	f	attente	47317
@@ -860,7 +858,7 @@ aun	d		même, encore	36909
 según	x		selon	36883
 departamento	n	m	département	36869
 orgulloso	a		fier; orgueilleux	36826
-besar	v		embrasser, baiser	36811
+besar	v		embrasser	36811
 perdón	n	m	pardon	36649
 piso	n	m	appartement; étage	36585
 zona	n	f	zone; zona	36442
@@ -960,7 +958,7 @@ enfrentar	v		affronter	32561
 aguantar	v		supporter (aguantarse); tenir	32484
 culpable	a		coupable	32443
 depender	v		dépendre	32428
-apagar	v		éteindre	32341
+apagar	v		éteindre	32338
 norte	n	m	nord; repère, point de référence	32320
 colgar	v		accrocher, pendre, suspendre, percher	32308
 extrañar	v		étonner; regretter	32254
@@ -1063,7 +1061,7 @@ absoluto	a		absolu, pur, parfait, complet, véritable	28325
 fantasma	n	m	fantasme; fantôme, spectre	28237
 borracho	a		saoul, ivre	28236
 freír	v		frire	28225
-papa	n	f	pomme de terre (Amérique latine, Canaries)	28222
+papa	n	f	pomme de terre (Amérique latine, Canaries); el papa : le pape	28222
 camión	n	m	camion; autocar, bus	28077
 piedra	n	f	pierre, roche (matière minérale); pierre (bloc rocheux)	27888
 monstruo	n	m	monstre	27886
@@ -1089,6 +1087,7 @@ enfermedad	n	f	infirmité, maladie	27257
 base	n	f	base	27255
 pintar	v		peindre, faire de la peinture; peindre, décrire, transcrire	27189
 coser	v		coudre	27166
+aquel	x		ce, cet (loin)	27161
 efecto	n	m	effet	27094
 cena	n	f	dîner	27060
 ocultar	v		occulter, cacher	27055
@@ -1159,7 +1158,7 @@ taxi	n	m	taxi	25148
 enterrar	v		enterrer; assister à des funérailles	25107
 huella	n	f	empreinte	25098
 relajar	v		décontracter; relâcher	25057
-vacaciones	n	f	vacances	24976
+vacaciones	n	F	vacances	24976
 contrario	a		contraire	24890
 lista	n	f	bande, rayure; liste	24864
 local	a		local	24859
@@ -1187,6 +1186,7 @@ puro	a		pur	24135
 chino	a		chinois (en rapport avec la Chine)	24102
 registro	n	m	registre	24075
 menor	a		plus petit, plus jeune	24043
+bola	n	f	boule; mensonge (familier)	24028
 vuestro	x		votre	23968
 ruso	a		russe, relatif aux Russes, à la Russie	23953
 fingir	v		feindre; agir comme si quelque chose n’ai lieu	23939
@@ -1337,6 +1337,7 @@ castigar	v		punir	20375
 rezar	v		prier	20371
 pillar	v		piller, ravir; attraper, choper	20307
 magia	n	f	magie	20293
+aquellos	x		ces (loin)	20239
 primo	n	m	cousin	20235
 inútil	a		inutile	20218
 rodar	v		rouler; errer	20197
@@ -1422,7 +1423,7 @@ salud	i		à tes souhaits ! (Espagnol d’Amérique latine); à ta santé !	18509
 salud	n	f	santé	18509
 rendir	v		rendre, être rentable; rendirse : se rendre	18481
 genio	n	m	génie	18474
-polvo	n	m	poussière; echar un polvo : coucher (vulgaire)	18454
+polvo	n	m	poussière	18454
 campamento	n	m	camp	18428
 promesa	n	f	promesse	18414
 lengua	n	f	langue; langue, langage	18310
@@ -1744,7 +1745,6 @@ bestia	n	f	bête, animal; brute, bête	13704
 magnífico	a		magnifique	13699
 maravilla	n	f	merveille; émerveillement	13692
 botón	n	m	bouton; policier, vigile	13686
-bola	n	f	boule; mensonge (familier)	13673
 actividad	n	f	activité	13672
 desayuno	n	m	petit déjeuner	13659
 palacio	n	m	palais	13650
@@ -1780,7 +1780,6 @@ español	a		espagnol	13281
 participar	v		participer	13271
 acaso	d		peut-être	13262
 acaso	n	m	hasard	13262
-camarero	n	m	serveur, garçon de café; homme de chambre	13259
 serpiente	n	f	serpent	13247
 solitario	a		solitaire	13243
 cruel	a		cruel, atroce	13241
@@ -1879,7 +1878,7 @@ pastilla	n	f	morceau, bout, issu d’une pâte; pastille	12361
 preocupación	n	f	souci, préoccupation	12357
 análisis	n	m	analyse	12319
 aéreo	a		aérien	12306
-azúcar	n	m	sucre, glucide	12305
+azúcar	n	m	sucre	12305
 desesperado	a		désespéré	12293
 clínico	a		clinique	12288
 vomitar	v		vomir, rendre gorge	12282
@@ -2057,6 +2056,7 @@ payaso	n	m	clown	10554
 franco	a		franc, germain de Franconie; franc, sincère	10549
 internacional	a		international	10548
 signo	n	m	signe	10541
+médica	n	f	médecin	10540
 hundir	v		enfoncer; couler	10531
 pasta	n	f	pâtes; fric (familier)	10520
 máscara	n	f	masque; déguisement	10508
@@ -2074,7 +2074,7 @@ conejo	n	m	lapin	10420
 vídeo	n	m	vidéo	10416
 división	n	f	division (fait ou état d’être séparé)	10400
 clave	n	f	clé (dérivé de llave)	10397
-almacén	n	m	entrepôt	10387
+almacén	n	m	entrepôt; grandes almacenes : grand magasin	10387
 oponer	v		opposer	10386
 asco	n	m	nausée; dégout	10386
 tono	n	m	ton, qualité d’une voix; ton	10384
@@ -2083,9 +2083,10 @@ adulto	a		adulte, majeur	10370
 adulto	n	m	adulte, majeur	10370
 chef	n	m	chef cuisinier	10368
 marina	n	f	marine	10358
-bolas	n	f	arme composée d’un lasso et de boules	10356
 nuevamente	d		nouvellement, encore	10351
 depósito	n	m	dépôt, réserve; réservoir	10347
+aquella	a		cette	10345
+aquella	x		cette (loin)	10345
 valioso	a		précieux	10339
 grabación	n	f	enregistrement	10337
 abrazar	v		embrasser, prendre dans ses bras	10336
@@ -2242,7 +2243,6 @@ extranjero	a		étranger	9236
 extranjero	n	m	étranger	9236
 extender	v		étendre	9227
 posiblemente	d		possiblement	9213
-médico	n	m	docteur et doctoresse, médecin	9211
 prima	n	f	cousine	9207
 mínimo	n	m	minimum	9204
 imperio	n	m	empire	9188
@@ -2392,7 +2392,7 @@ insultar	v		insulter	8226
 rollo	n	m	rouleau; rondin	8220
 marco	n	m	cadre, encadrement	8217
 sufrimiento	n	m	souffrance	8217
-gafas	n	f	lunettes	8216
+gafas	n	F	lunettes	8216
 medicamento	n	m	remède	8212
 ansioso	a		anxieux	8210
 escudo	n	m	bouclier, écu; écu	8208
@@ -2465,6 +2465,7 @@ combatir	v		combattre, se battre	7903
 enfadado	a		fâché	7892
 tallar	v		tailler, couper; travailler un matériau	7884
 callejón	n	m	allée, ruelle	7880
+camarero	n	m	serveur, garçon de café; homme de chambre	7876
 verdaderamente	d		en fait, en vérité, vraiment, bien	7876
 embajador	n	m	ambassadeur	7863
 gigante	a		géant	7858
@@ -2921,7 +2922,7 @@ sumar	v		additionner, ajouter; unir, reunir, joindre	5925
 agosto	n	m	août	5917
 ministerio	n	m	ministère	5911
 vodka	n	m	vodka	5909
-tareas	n	f	devoirs	5909
+tareas	n	F	devoirs	5909
 brindis	n	m	toast	5898
 autopista	n	f	autoroute	5895
 dieta	n	f	diète	5893
@@ -3084,6 +3085,7 @@ húmedo	a		humide	5391
 euro	n	m	euro	5389
 cerradura	n	f	serrure	5388
 presidenta	n	f	présidente	5386
+camarera	n	f	serveuse	5384
 susto	n	m	frayeur	5380
 garantía	n	f	garantie	5378
 tobillo	n	m	cheville	5372
@@ -3117,7 +3119,7 @@ primario	a		primaire, premier	5285
 vergonzoso	a		honteux	5283
 occidental	a		occidental	5283
 celebración	n	f	célébration	5279
-matemáticas	n	f	mathématiques	5277
+matemáticas	n	F	mathématiques	5277
 campeonato	n	m	championnat	5274
 cuestionar	v		questionner, mettre en cause	5261
 amoroso	a		amoureux	5257
@@ -3314,7 +3316,7 @@ aterrizaje	n	m	atterrissage	4613
 periodo	n	m	période	4605
 insinuar	v		insinuer	4604
 tabaco	n	m	tabac, feuilles de cette plante; cigare	4601
-lentes	n	m	lunettes	4597
+lentes	n	M	lunettes	4597
 fruto	n	m	fruit; produit, utilité ou bénéfice	4597
 musical	a		musical	4594
 musical	n	m	comédie musicale	4594
@@ -3401,7 +3403,7 @@ sentimental	a		sentimental	4412
 escondite	n	m	cachette; cache-cache	4412
 depresión	n	f	dépression, affaissement; dépression	4410
 hartar	v		repaître, rassasier; lasser, exaspérer	4410
-afueras	n	f	banlieue	4409
+afueras	n	F	banlieue	4409
 bahía	n	f	baie, petit golfe marin	4402
 lira	n	f	lyre; inspiration du poète	4402
 ayuntamiento	n	m	municipalité, conseil municipal; hôtel de ville, mairie	4398
@@ -3993,7 +3995,7 @@ definición	n	f	définition	3183
 hipoteca	n	f	hypothèque	3182
 banana	n	f	bananier; banane	3180
 sabroso	a		savoureux	3180
-cucaracha	n	f	blatte, cafard; prostituée	3176
+cucaracha	n	f	cafard, blatte	3176
 chiquillo	n	m	petit enfant, jeune enfant	3171
 acondicionado	a		conditionné	3167
 exhibición	n	f	exhibition; exposition	3167
@@ -4018,7 +4020,7 @@ variedad	n	f	variété, état de ce qui est varié; variété	3125
 decepción	n	f	désappointement; déception	3124
 adaptar	v		adapter	3122
 emboscada	n	f	embuscade	3121
-cosquillas	n	f	chatouilles	3118
+cosquillas	n	F	chatouilles	3118
 venenoso	a		vénéneux; venimeux	3117
 irónico	a		ironique	3116
 brazalete	n	m	bracelet	3115
@@ -4062,7 +4064,7 @@ gusto	n	m	gout	3073
 parlamento	n	m	parlement; parlement, action de parlementer	3072
 horizonte	n	m	horizon	3071
 segundo	n	m	deuxième, second; seconde, unité de temps	3070
-carolina	n	f	acoma bâtard Lam.)	3066
+carolino	a		relatif ou originaire des îles Carolines; relatif à une personne nommée Carlos	3067
 decano	n	m	doyen	3064
 pólvora	n	f	poudre à canon	3064
 preliminar	a		préliminaire	3064
@@ -4342,7 +4344,7 @@ inseguro	a		non sécurisé, pas en sécurité	2701
 siniestro	a		senestre, situé à gauche	2700
 infiltrar	v		infiltrer	2699
 pino	n	m	pin	2696
-anteojos	n	m	lunettes (verres correcteurs)	2696
+anteojos	n	M	lunettes (verres correcteurs)	2696
 imitar	v		imiter	2695
 consulta	n	f	conseil, réunion en vue de délibérer; consultation	2694
 expandir	v		étendre, prendre de l’expansion, développer	2694
@@ -4468,7 +4470,7 @@ adjunto	n	m	adjoint, assistant	2541
 castaño	a		châtain	2540
 escaso	a		insuffisant, rare, maigre	2540
 abdominal	a		abdominal	2539
-antepasados	n	m	aïeux	2537
+antepasados	n	M	aïeux	2537
 aspirar	v		aspirer; inspirer	2536
 pésimo	a		superlatif de malo	2536
 servilleta	n	f	serviette, serviette de table	2533
@@ -4841,7 +4843,7 @@ falsificar	v		falsifier, fausser	2162
 agotador	a		épuisant, exténuant	2161
 manager	n	m	manager	2161
 adoptivo	a		adoptif	2160
-entrañas	n	f	entrailles, fond	2158
+entrañas	n	F	entrailles, fond	2158
 neutral	a		neutre	2156
 vasto	a		vaste, spacieux	2154
 cubano	a		cubain	2153
@@ -4968,7 +4970,7 @@ casita	n	f	kassite	2050
 franco	n	m	franc, Germain de Franconie; franc, monnaie de la France	2049
 diagnóstico	a		diagnostique	2046
 diagnóstico	n	m	diagnostic	2046
-testículos	n	m	testicules	2043
+testículos	n	M	testicules	2043
 cupón	n	m	coupon	2043
 ingenio	n	m	génie, faculté créatrice, talent; personne douée de génie	2040
 acertijo	n	m	énigme, devinette	2040
@@ -4996,6 +4998,8 @@ guion	n	m	tiret, trait d'union; scénario	2013
 híbrido	a		hybride	2013
 buey	n	m	bœuf	2012
 castor	n	m	castor	2011
+aquellas	a		ces	2011
+aquellas	x		ces (loin)	2011
 anhelar	v		briguer	2011
 extracción	n	f	extraction	2009
 eliminación	n	f	élimination	2007
@@ -5086,7 +5090,7 @@ interceptar	v		intercepter; barrer le chemin	1946
 suburbio	n	m	banlieue, faubourg	1946
 ferry	n	m	transbordeur, ferry, bac	1944
 rendimiento	n	m	rendement	1944
-escombros	n	m	décombres	1942
+escombros	n	M	décombres	1942
 silbar	v		siffler	1941
 nalga	n	f	fesse	1941
 analista	n	m	analyste	1941
@@ -5099,7 +5103,7 @@ regazo	n	m	giron	1938
 capucha	n	f	capuche	1938
 místico	a		mystique	1938
 tributo	n	m	taxe, impôt	1936
-preparativos	n	m	préparatifs	1935
+preparativos	n	M	préparatifs	1935
 refrigerador	a		réfrigérant	1932
 refrigerador	n	m	réfrigérateur	1932
 sembrar	v		semer; éparpiller, répandre	1931
@@ -5459,7 +5463,6 @@ balde	n	m	seau	1667
 emerger	v		émerger	1666
 bombear	v		pomper; bombarder	1665
 cáscara	n	f	coquille, coque, enveloppe protectrice	1665
-chico	n	m	garçon, gars	1665
 trasero	n	m	postérieur, derrière, fesses	1662
 acogida	n	f	accueil, réception	1661
 vertical	a		vertical	1661
@@ -5520,6 +5523,7 @@ mensual	a		mensuel	1620
 viudo	a		veuf	1619
 negligencia	n	f	négligence	1619
 relativo	a		relatif	1619
+bombilla	n	f	ampoule	1618
 noruega	n	f	norvégienne, habitante de la Norvège	1617
 corte	n	m	coupe, coupure; la corte : la cour	1617
 balazo	n	m	coup de feu; blessure ou dégât causés par un coup de feu	1616
@@ -5574,7 +5578,6 @@ certificado	n	m	certificat; acte, pièce, document	1590
 irregular	a		irrégulier	1589
 yegua	n	f	jument	1589
 inmoral	a		immoral	1589
-aquellos	x		ces (loin)	1588
 estaca	n	f	bâton, gaule, perche, barre, barreau; pieu, échalas, piquet	1587
 apelar	v		appeler; faire appel	1586
 casilla	n	f	maisonnette; case	1586
@@ -5660,7 +5663,7 @@ baronesa	n	f	baronne	1534
 azafata	n	f	dame d’atour, servante de la reine; hôtesse de l’air	1532
 rebajar	v		rabaisser, diminuer, réduire	1531
 inclusive	d		inclusivement	1531
-tinieblas	n	f	ténèbres, obscurité	1530
+tinieblas	n	F	ténèbres, obscurité	1530
 burrito	n	m	burrito	1529
 anotación	n	f	annotation, note	1529
 guerrera	n	f	guerrière	1528
@@ -6084,7 +6087,7 @@ acercamiento	n	m	approche, rapprochement	1270
 arrecife	n	m	écueil	1270
 independientemente	d		indépendamment	1270
 renacer	v		renaître	1269
-vaqueros	n	m	jean, bluejean	1269
+vaqueros	n	M	jean, bluejean	1269
 hipo	n	m	hoquet; rancune, ressentiment	1268
 competidor	a		rival	1268
 competidor	n	m	compétiteur, rival	1268
@@ -6467,7 +6470,7 @@ americano	n	m	américain	1065
 protesta	n	f	protestation; manifestation	1064
 prodigio	n	m	prodige	1064
 patente	a		clair, évident	1064
-patente	n	f	patente; immatriculation d’un véhicule	1064
+patente	n	f	brevet	1064
 habano	a		de couleur havane	1062
 electrón	n	m	électron	1062
 cerda	n	f	truie	1061
@@ -6569,11 +6572,11 @@ onza	n	f	once	1019
 histeria	n	f	hystérie; hystérie, névrose hystérique	1019
 rasgar	v		briser; entailler	1018
 millar	n	m	millier	1018
-lombriz	n	m	lombric	1017
+lombriz	n	f	ver de terre	1017
 tórax	n	m	thorax	1016
 guitarrista	n	m	guitariste	1016
 astucia	n	f	astuce	1016
-pelvis	n	m	bassin, pelvis	1016
+pelvis	n	f	bassin	1016
 balancear	v		balancer, faire un mouvement de balancement; balancer, équilibrer	1015
 nulo	a		nul	1015
 monarca	n	m	monarque	1014
@@ -6583,7 +6586,7 @@ evadir	v		parer, s'abstenir de	1013
 mordedura	n	f	morsure	1013
 empatía	n	f	empathie	1013
 indiferencia	n	f	indifférence	1011
-guardarropa	n	f	vestiaire; garderobe	1011
+guardarropa	n	m	vestiaire; garde-robe	1011
 articulación	n	f	articulation	1011
 oleada	n	f	vague	1011
 contaminado	a		contaminé; pollué	1010
@@ -6788,7 +6791,7 @@ proverbio	n	m	proverbe	936
 estimulante	a		stimulant	934
 estimulante	n	m	stimulant	934
 clasificación	n	f	classification	934
-heces	n	f	fèces ; selles	934
+heces	n	F	fèces ; selles	934
 iceberg	n	m	iceberg	934
 canto	n	m	chant	934
 genocidio	n	m	génocide	933
@@ -6858,7 +6861,7 @@ mortalidad	n	f	mortalité	908
 inquisición	n	f	inquisition; inquisition, tribunal établi par l’Église	907
 desanimar	v		abattre; décourager	906
 vocal	a		vocal	906
-vocal	n	m	voyelle; voix (contribution à un vote)	906
+vocal	n	f	voyelle	906
 hispano	a		hispanique	906
 galo	a		gaulois	905
 decena	n	f	dizaine	905
@@ -6876,8 +6879,6 @@ tuerca	n	f	écrou	902
 inesperadamente	d		de manière inattendue; inespérément	902
 pleito	n	m	dispute, querelle; procès	901
 concubina	n	f	concubine	901
-aquella	a		cette	901
-aquella	x		cette (loin)	901
 pastelería	n	f	pâtisserie	900
 pubertad	n	f	puberté, adolescence	900
 portaaviones	n	m	porte-avions	900
@@ -7325,7 +7326,7 @@ corcho	n	m	liège; bouchon	755
 empaquetar	v		empaqueter	754
 liquidación	n	f	liquidation; liquidation, vente à bas prix	754
 puntiagudo	a		pointu	754
-énfasis	n	f	emphase	754
+énfasis	n	m	insistance, accent	754
 indiscreto	a		indiscret	752
 llanta	n	f	plante, plant; chou cavalier	751
 perplejo	a		perplexe	751
@@ -7362,7 +7363,7 @@ violinista	n	m	violoniste	744
 resaltar	v		rebondir; faire ressortir, souligner, mettre en valeur	743
 curro	n	m	boulot	742
 frenético	a		frénétique	742
-cuadra	n	f	écurie et enclos fermé pour les chevaux; exemple d’utilisation manquant. (Ajouter)	741
+cuadra	n	f	écurie et enclos fermé pour les chevaux; bloc d'immeubles	741
 curandero	n	m	guérisseur	741
 postizo	a		postiche	741
 sospecha	n	f	soupçon	740
@@ -7413,7 +7414,6 @@ mechero	n	m	briquet	729
 socialismo	n	m	socialisme	729
 tajada	n	f	tranche de banane plantain frites	728
 navegante	n	m	navigateur; aéronaute	728
-fajar	v		ceindre, envelopper	728
 desmontar	v		démonter	727
 fotocopiar	v		photocopier	727
 extradición	n	f	extradition	727
@@ -7650,6 +7650,7 @@ herrero	n	m	forgeron	666
 continuidad	n	f	continuité; continuum	665
 insertar	v		insérer	665
 orientar	v		orienter	664
+faja	n	f	bande, écharpe, tranche; fasce	664
 auge	n	m	apogée, zénith	664
 boliche	n	m	petit filet de pêche; petit poisson	664
 aldeano	a		rustique; rural	664
@@ -7709,7 +7710,7 @@ artesanía	n	f	artisanat	653
 obituario	n	m	obituaire; nécrologie	653
 contradictorio	a		contradictoire	653
 cisterna	n	f	citerne	653
-semifinal	n	m	demi-finale	652
+semifinal	n	f	demi-finale	652
 factible	a		faisable	652
 sien	n	f	tempe	651
 ómnibus	n	m	omnibus	651
@@ -7847,7 +7848,7 @@ tirita	n	f	pansement	614
 indigestión	n	f	indigestion	613
 augurio	n	m	augure	613
 simbolizar	v		symboliser	612
-callos	n	m	tripes (plat)	612
+callos	n	M	tripes (plat)	612
 clítoris	n	m	clitoris	612
 vórtice	n	m	tourbillon, vortex, œil de cyclone	612
 tartamudear	v		balbutier, bafouiller, bégayer	611
@@ -7872,12 +7873,12 @@ suavizar	v		amollir; attendrir	604
 congelación	n	f	congélation	604
 autenticidad	n	f	authenticité	604
 gotera	n	f	gouttière; fuite, infiltration d’eau par le toit	604
-hamaca	n	f	hamac	604
+hamaca	n	f	hamac; chaise longue	604
 páncreas	n	m	pancréas	604
 cúmulo	n	m	cumul, entassement; cumulus	604
 encía	n	f	gencive	604
 paisano	a		paysan, rural; paysan, non rom	604
-binoculares	n	m	jumelles	604
+binoculares	n	M	jumelles	604
 cónyuge	n	m	conjoint	603
 cronómetro	n	m	chronomètre	603
 anemia	n	f	anémie	603
@@ -7901,7 +7902,7 @@ fluctuación	n	f	fluctuation	599
 terapéutico	a		thérapeutique	599
 fraile	n	m	moine	598
 fetiche	n	m	fétiche	597
-afiche	n	f	affiche	597
+afiche	n	m	affiche	597
 nono	a		neuvième	596
 barandilla	n	f	parapet, rampe	596
 perdido	a		perdu	595
@@ -7938,6 +7939,7 @@ aguacate	n	m	avocat (fruit); avocatier	584
 objetar	v		objecter	583
 ojiva	n	f	ogive	583
 ratoncito	n	m	petite souris	583
+sirope	n	m	sirop	583
 indulgencia	n	f	indulgence	582
 sobrenombre	n	m	surnom	582
 merodeador	n	m	maraudeur	581
@@ -7987,7 +7989,6 @@ semejanza	n	f	similitude, ressemblance	571
 amparo	n	m	refuge, protection	571
 deleite	n	m	plaisir	571
 regir	v		régir	570
-alcatraz	n	m	arum; calla, richarde Spreng.)	570
 escultor	n	m	sculpteur	570
 forajido	a		qui fuit la justice et se cache, hors-la-loi	570
 forajido	n	m	personne qui fuit la justice et se cache	570
@@ -7997,7 +7998,7 @@ mujeriego	a		qui cherche la compagnie des femmes	570
 mujeriego	n	m	coureur de jupons; groupe de femmes	570
 ortega	n	f	ganga unibande	569
 espora	n	f	spore	569
-altibajos	n	m	inégalités ou reliefs d'un terrain quelconque	569
+altibajos	n	M	inégalités ou reliefs d'un terrain quelconque	569
 cervecería	n	f	brasserie, lieu où l’on brasse de la bière; brasserie	569
 monótono	a		monotone	569
 ahorcado	n	m	pendu, personne exécutée par pendaison	568
@@ -8090,7 +8091,7 @@ garrote	n	m	garrot, supplice de la strangulation; baton	547
 puntualidad	n	f	ponctualité	547
 pertinente	a		pertinent	547
 abusivo	a		abusif	547
-gofre	n	f	gaufre	546
+gofre	n	m	gaufre	546
 lámina	n	f	lame, feuille de métal; planche (illustration)	546
 arrendamiento	n	m	fermage, bail	546
 valientemente	d		vaillamment	546
@@ -8287,7 +8288,7 @@ campanario	n	m	clocher, campanile	505
 ultraje	n	m	outrage	505
 extremista	a		extrémiste	504
 extremista	n	m	extrémiste	504
-prismáticos	n	m	jumelles	503
+prismáticos	n	M	jumelles	503
 guirnalda	n	f	guirlande	503
 simetría	n	f	symétrie	503
 tenue	a		faible	503
@@ -8301,7 +8302,7 @@ precoz	a		précoce	502
 juzgado	n	m	tribunal	502
 bruscamente	d		brusquement	501
 colegiala	n	f	collégienne, étudiante d’un collège	501
-picazón	n	m	picotement, démangeaison; mécontentement	500
+picazón	n	f	démangeaison	500
 anchoa	n	f	anchois	500
 reparto	n	m	répartition; distribution, ensemble des acteurs	500
 sabina	n	f	sabine	500
@@ -8559,7 +8560,7 @@ lepra	n	f	lèpre	449
 delicadamente	d		délicatement	449
 evocar	v		évoquer, rappeler	448
 contingencia	n	f	contingence; événement	448
-regaliz	n	f	réglisse	448
+regaliz	n	m	réglisse	448
 estratega	n	m	stratège	448
 llamamiento	n	m	appel, action d’appeler	448
 estribillo	n	m	refrain	448
@@ -8707,7 +8708,6 @@ vecindad	n	f	voisinage; résidence	423
 apreciación	n	f	appréciation	423
 insufrible	a		insupportable	423
 granar	v		grainer (pour une plante)	422
-faja	n	f	bande, écharpe, tranche; fasce	422
 ahuyentar	v		faire fuir	422
 modista	n	f	modiste	422
 tez	n	f	teint	422
@@ -8717,7 +8717,7 @@ acústica	n	f	acoustique	422
 pasamontañas	n	m	passe-montagne, cagoule	421
 espesor	n	m	épaisseur	421
 flequillo	n	m	frange (dans la coupe de cheveux)	421
-pitón	n	m	corne	421
+pitón	n	m	python; corne (taureau)	421
 disfuncional	a		dysfonctionnel	421
 riquísimo	a		très riche	421
 entierro	n	m	enterrement	420
@@ -9080,7 +9080,7 @@ deletreo	n	m	épellation	356
 acústico	a		acoustique	355
 operativo	n	m	opération	355
 proletariado	n	m	prolétariat	355
-limpiaparabrisas	n	f	essuie-glace	355
+limpiaparabrisas	n	m	essuie-glace	355
 fluidez	n	f	fluidité; fluidité ; fait d’être simple à comprendre	355
 bambalina	n	f	frise	355
 mote	n	m	surnom, pseudonyme	355
@@ -9144,7 +9144,7 @@ obstetricia	n	f	obstétrique	347
 prosa	n	f	prose	347
 legalidad	n	f	légalité	347
 cúspide	n	f	cime, pointe, extrémité, sommet	347
-paperas	n	f	parotidite virale, oreillons	347
+paperas	n	F	parotidite virale, oreillons	347
 armadillo	n	m	tatou	347
 penumbra	n	f	pénombre; pénombre, demi-jour	347
 zapatero	a		relatif aux chaussures	346
@@ -9178,7 +9178,7 @@ pajero	n	m	vendeur de paille itinérant; plombier	342
 ostentoso	a		ostentatoire	342
 imperativo	a		impératif	342
 imperativo	n	m	impératif	342
-anciano	n	m	ancien; vieillard	341
+anciano	n	m	personne âgée	341
 rectificar	v		rectifier	341
 pipi	n	m	pou (insecte); andouille	341
 oxicodona	n	f	oxycodone	341
@@ -9256,7 +9256,7 @@ mugriento	a		crasseux	330
 espuela	n	f	éperon	329
 ímpetu	n	m	élan	329
 diócesis	n	f	diocèse	329
-marimacho	n	m	garçon manqué, femme forte	329
+marimacho	n	m	garçon manqué	329
 chavala	n	f	jeune fille, gamine	329
 cabalgata	n	f	cavalcade	329
 chupete	n	m	tétine; suçon	329
@@ -9268,7 +9268,7 @@ sexista	a		sexiste	328
 sexista	n	m	sexiste	328
 calderilla	n	f	petite monnaie	328
 alondra	n	f	alouette	328
-anís	n	m	anis; exemple d’utilisation manquant. (Ajouter)	328
+anís	n	m	anis	328
 manjar	n	m	nourriture; confiture de lait, dulce de leche	328
 permanencia	n	f	permanence; séjour	328
 manzano	n	m	pommier	328
@@ -9408,7 +9408,7 @@ síntesis	n	f	synthèse	308
 vulgaridad	n	f	vulgarité	308
 carente	a		insuffisant, privé de, pauvre en	308
 pastrami	n	m	pastrami	308
-chorrear	v		secréter ou laisser s’échapper un liquide	307
+chorrear	v		couler, dégouliner	307
 inmovilizar	v		immobiliser	307
 sota	n	f	dame; sotte, femme insolente et dévergondée	307
 alberca	n	f	bassin; piscine	307
@@ -9484,10 +9484,10 @@ vuelta	n	f	tour; retour; monnaie (rendue)	13
 pesado	a		lourd; pénible	13
 unas	x		des, quelques	10
 salado	a		salé	9
-aquel	x		ce, cet (loin)	6
 puesto	a		mis, posé	4
 venga	i		allez !	3
-ganas	n	f	envie	3
+ganas	n	F	envie	3
+pecadora	n	f	pécheresse	2
 bebida	n	f	boisson	2
 hecho	a		fait	2
 sentido	n	m	sens	2
@@ -9499,7 +9499,6 @@ dado	n	m	dé	1
 sal	n	f	sel	1
 parada	n	f	arrêt	1
 entrada	n	f	entrée; billet (spectacle)	1
-aquellas	x		ces (loin)	1
 salida	n	f	sortie; départ	1
 vaya	i		ça alors, eh bien !	1
 fuera	d		dehors	1

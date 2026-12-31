@@ -31,7 +31,7 @@ Translation apps give you every word, one after the other. At a table, that mean
 | **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
 | **Whispers** | With earphones in, it reads the summaries to you. |
 | **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
-| **Stays on the phone** | Speech recognition and summaries run on the device. The sound is never saved or sent. |
+| **Stays on the phone** | Speech recognition and summaries run on the device. The sound is never saved or sent. An optional engine, off by default, sends the text to Google Gemini. |
 
 It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md).
 
@@ -55,7 +55,7 @@ Tried another one? [Tell us how it went](https://github.com/farouk09/sobremesa/i
 
 <img src="docs/media/how-it-works.png" alt="They talk; the phone hears with Parakeet, waits for a pause, sums up with Gemma 4; you read or hear the summary">
 
-- **Hearing:** [Parakeet TDT 0.6b Ultra](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). It won against six other models on Spanish with people talking in the background: [the numbers](docs/benchmarks.md).
+- **Hearing:** [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, based on NVIDIA's Parakeet, through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). It won against six other models on Spanish with people talking in the background: [the numbers](docs/benchmarks.md).
 - **Waiting:** [`SummaryGate.kt`](app/src/main/java/app/sobremesa/SummaryGate.kt) decides when a story is over. The model itself can answer "wait, there is more".
 - **Summing up:** [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) on the GPU with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), in its own process: if it crashes, the app keeps listening and starts it again.
 
@@ -77,4 +77,4 @@ JDK 17 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has good first issues, such 
 
 ## Licence
 
-The code is [Apache-2.0](LICENSE). Parakeet Ultra is CC BY 4.0, Gemma 4 is Apache-2.0. The dictionary comes from [Wiktionary](https://kaikki.org) and [UniMorph](https://github.com/unimorph/spa), and word frequencies from [FrequencyWords](https://github.com/hermitdave/FrequencyWords): CC BY-SA.
+The code is [Apache-2.0](LICENSE). [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) (Moondream, from NVIDIA's Parakeet TDT, [int8 version](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8)) is CC BY 4.0, Gemma 4 is Apache-2.0. The dictionary comes from [Wiktionary](https://kaikki.org) and [UniMorph](https://github.com/unimorph/spa), and word frequencies from [FrequencyWords](https://github.com/hermitdave/FrequencyWords): CC BY-SA.

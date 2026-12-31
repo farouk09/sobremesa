@@ -19,9 +19,11 @@ for l in open(f'{SRC}/es_50k.txt', encoding='utf8'):
     w, c = l.split(); freq[w] = int(c)
 
 def clean(g):
-    if re.search(r'\^\(|→|\\|^\s*[:+]|vulve|pénis|gland du|tailler une pipe|\bpute\b|relation sexuelle', g) or g.count('(') != g.count(')'): return None
+    g = re.sub(r'\\.*?\\', '', g)
+    if g.count(')') == g.count('(') + 1: g = g.replace(')', '', 1) if g.index(')') < (g + '(').index('(') else g
+    if re.search(r'^ou |\^\(|→|\\|^\s*[:+]|vulve|pénis|gland du|tailler une pipe|\bpute\b|relation sexuelle', g) or g.count('(') != g.count(')'): return None
     g = re.sub(r'^\s*(\([^)]*\)\s*)+', '', g)
-    if re.search(r'manquante|compléter|Variante|acceptations|orthograph|lettre|quel que soit son genre|note d’usage|^\W*$|\w+ : ', g): return None
+    if re.search(r'manquant|compléter|Variante|acceptations|orthograph|lettre|quel que soit son genre|note d’usage|^\W*$|\w+ : ', g): return None
     if len(g) > 45: g = re.sub(r'\s*\([^)]*\)', '', g)
     if len(g) > 45: g = re.split(r'[.;:]| — ', g)[0]
     if len(g) > 45: g = ', '.join(g.split(', ')[:2])
@@ -138,9 +140,12 @@ keep = {k: i for i, k in enumerate(ranked)}
 lost = corrected - set(keep)
 if lost: sys.exit(f'Corrections perdues : {sorted(lost)}')
 
+# Said in the plural: « las vacaciones ». Written with a capital letter.
+PLURAL = set('padres ganas vacaciones gafas tareas matemáticas afueras cosquillas entrañas tinieblas preparativos antepasados escombros vaqueros callos lentes anteojos prismáticos binoculares heces paperas altibajos testículos gracias'.split())
 with open(f'{OUT}/dico.tsv', 'w', encoding='utf8') as o:
     for (w, p), r in keep.items():
         g = (gender.get(w) or entry_gender.get((w, p)) or morph.get(w, '')) if p == 'n' else ''
+        if p == 'n' and w in PLURAL: g = g.upper()
         o.write(f"{w}\t{p}\t{g}\t{'; '.join(glosses[w, p])}\t{score[w, p]:.0f}\n")
 n = 0
 with open(f'{OUT}/formes.tsv', 'w', encoding='utf8') as o:
@@ -151,6 +156,6 @@ with open(f'{OUT}/verbes.tsv', 'w', encoding='utf8') as o:
     v = sorted(l for l in table if (l, 'v') in keep)
     for l in v: o.write(l + '\t' + '\t'.join(','.join(table[l].get(t, [''] * 6)) for _, t in TENSES) + '\n')
 print(len(keep), 'mots,', n, 'formes,', len(v), 'verbes')
-for w, p in ranked[:6000]:
+for w, p in ranked:
     if p == 'n' and w not in gender and entry_gender.get((w, p)) and morph.get(w) and entry_gender[w, p] != morph[w]:
         print('genre à vérifier :', w, entry_gender[w, p], morph[w], glosses[w, p])

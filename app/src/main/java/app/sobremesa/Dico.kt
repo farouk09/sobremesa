@@ -5,8 +5,8 @@ import kotlin.concurrent.thread
 
 class Word(val rank: Int, val lemma: String, val kind: Char, val gender: String, val fr: String) {
     val key get() = "$lemma.$kind"
-    val withArticle get() = when { kind != 'n' -> lemma; gender == "f" -> if (lemma in EL) "el $lemma (féminin)" else "la $lemma"; gender == "m" -> "el $lemma"; else -> lemma }
-    val nature get() = when (kind) { 'n' -> if (gender == "f") "nom féminin" else if (gender == "m") "nom masculin" else "nom"; 'v' -> "verbe"; 'a' -> "adjectif"; 'd' -> "adverbe"; 'i' -> "exclamation"; 'e' -> "expression"; else -> "petit mot" }
+    val withArticle get() = when { kind != 'n' -> lemma; gender == "f" -> if (lemma in EL) "el $lemma (féminin)" else "la $lemma"; gender == "m" -> "el $lemma"; gender == "M" -> "los $lemma"; gender == "F" -> "las $lemma"; else -> lemma }
+    val nature get() = when (kind) { 'n' -> when (gender) { "f" -> "nom féminin"; "m" -> "nom masculin"; "F" -> "nom féminin pluriel"; "M" -> "nom masculin pluriel"; else -> "nom" }; 'v' -> "verbe"; 'a' -> "adjectif"; 'd' -> "adverbe"; 'i' -> "exclamation"; 'e' -> "expression"; else -> "petit mot" }
     private companion object { val EL = setOf("agua", "hambre", "alma", "arma", "aula", "águila", "área", "hacha", "ama", "ala", "ave", "hada", "arca", "alba", "alga", "ansia", "asma", "ancla", "aura", "asta", "arpa", "haba", "aria", "álgebra", "habla", "aya", "asa") }
 }
 
@@ -69,7 +69,7 @@ class Dico(words: Sequence<String>, forms: Sequence<String>, verbs: Sequence<Str
                             s.length > stem.length -> it.takeIf { _ -> it == "p3" && tail == "nos" && s.endsWith("s") || it == "imp" && tail == "os" && s.endsWith("d") }
                             it == "inf" || it == "ger" -> it
                             it == "imp" -> it.takeIf { _ -> !tail.startsWith("se") } // « siéntese » is never an order to « tú ».
-                            (it == "j2" || it == "j5") && bare(stem) != stem -> "usted"
+                            (it == "j2" || it == "j5") && bare(stem) != stem && !tail.startsWith("te") && !tail.startsWith("os") -> "usted"
                             else -> null
                         }
                     }.distinct()
@@ -112,8 +112,14 @@ class Dico(words: Sequence<String>, forms: Sequence<String>, verbs: Sequence<Str
                 val r = exact(t.lowercase()).map { it.first }
                 if (r.isEmpty() || r.any { it.kind == 'x' }) return@forEachIndexed
                 val noun = i > 0 && tokens[i - 1].lowercase() in BEFORE_NOUN
-                val w = if (noun) r.firstOrNull { it.kind == 'n' || it.kind == 'a' } else r.firstOrNull { it.kind == 'd' } ?: r.singleOrNull()
-                if (w == null || w.kind == 'i' || "vulgaire" in w.fr || w.lemma in BASIC || w.key in out || w.lemma in saying?.form.orEmpty() || transparent(w) || skip(w)) return@forEachIndexed
+                val w = when {
+                    noun -> r.filter { it.kind == 'n' || it.kind == 'a' }.let { l -> l.firstOrNull { it.lemma == t.lowercase() } ?: l.firstOrNull() }
+                    r.map { it.lemma }.distinct().size > 1 -> null
+                    // « mañana » alone is tomorrow, « la mañana » is the morning.
+                    r[0].kind == 'n' -> r.firstOrNull { it.kind == 'd' } ?: r[0]
+                    else -> r[0]
+                }
+                if (w == null || w.kind == 'i' || "vulgaire" in w.fr || "grossier" in w.fr || w.lemma in BASIC || w.key in out || w.lemma in saying?.form.orEmpty() || transparent(w) || skip(w)) return@forEachIndexed
                 out[w.key] = Found(w, t.lowercase(), s)
             }
         }
@@ -136,7 +142,7 @@ class Dico(words: Sequence<String>, forms: Sequence<String>, verbs: Sequence<Str
         private val CLITICS = listOf("me", "te", "se", "nos", "os", "lo", "la", "le", "los", "las", "les")
         private val PARTS = (CLITICS.map { listOf(it) } + listOf("me", "te", "se", "nos", "os").flatMap { a -> listOf("lo", "la", "los", "las", "le", "me", "te").filter { it != a }.map { listOf(a, it) } }).associateBy { it.joinToString("") }
         private val TAILS = PARTS.keys.sortedByDescending { it.length }
-        private val BEFORE_NOUN = setOf("el", "la", "los", "las", "un", "una", "unos", "unas", "del", "al", "mi", "mis", "tu", "tus", "su", "sus", "este", "esta", "ese", "esa", "de", "en", "con", "sin", "otro", "otra", "mucho", "mucha", "más", "nuestra", "nuestro")
+        private val BEFORE_NOUN = setOf("el", "la", "los", "las", "un", "una", "unos", "unas", "del", "al", "mi", "mis", "tu", "tus", "su", "sus", "este", "esta", "ese", "esa", "de", "en", "con", "sin", "otro", "otra", "mucho", "mucha", "nuestra", "nuestro")
         private val BASIC = setOf("ser", "estar", "haber", "no", "sí", "más", "muy", "ya", "así", "también", "bien", "aquí", "favor", "vez", "señor", "gracias")
         fun bare(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).filterNot { it.category == CharCategory.NON_SPACING_MARK }
 
