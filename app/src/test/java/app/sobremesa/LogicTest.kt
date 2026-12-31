@@ -119,6 +119,14 @@ class LogicTest {
         assertEquals("subjonctif présent", Reading.TENSES[dico.conjugation("salir")!!.entries.first { it.value[0] == "salga" }.key])
     }
 
+    @Test fun aFailedRequestIsTriedAgainInSilence() {
+        val g = SummaryGate(1.8)
+        g.onSpeech("el sábado vamos a la playa de Bolonia y salimos a las diez de la mañana", 0.0, 5.0)
+        val ask = g.poll(12.0, false)!!
+        g.giveBack(ask); assertNull(g.poll(30.0, false))
+        g.giveBack(ask, failed = true); assertNotNull(g.poll(31.0, false))
+    }
+
     @Test fun setPhrasesNeedTheirContext() {
         fun say(s: String) = dico.sayings(listOf(s)).map { it.lemma }
         assertEquals(listOf("qué va"), say("¡Qué va! No me gusta."))

@@ -184,7 +184,7 @@ class ListenService : Service() {
                 } catch (_: InterruptedException) { break
                 } catch (t: Throwable) {
                     Log.e(TAG, "brain", t)
-                    synchronized(gateLock) { gate.giveBack(ask) }
+                    synchronized(gateLock) { gate.giveBack(ask, failed = true) }
                     live.update { it.copy(error = t.message ?: t.javaClass.simpleName, thinking = false) }
                     // Wait longer after each failure; a wrong key is only tried again once the settings change.
                     val before = Settings.prefs.value

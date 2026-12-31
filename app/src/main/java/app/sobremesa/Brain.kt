@@ -141,5 +141,5 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
         connect().ask(PLAIN, Bundle().apply { putString("text", prompt) }, 60).data.getString("text").orEmpty()
     }
 
-    override fun close() { closed = true; reset() }
+    override fun close() { closed = true; reset(); Gemma.gpuMark(c).delete() }
 }
