@@ -23,6 +23,8 @@ adb shell am start -n app.sobremesa/.MainActivity --es do listen --es wav /data/
 adb logcat -s Sobremesa
 ```
 
+The emulator cannot run Gemma. Add `--es fake 1` to replace it with a stand-in that answers after 1.2 seconds, and `--es direct on` for live mode.
+
 ## Rules of the house
 
 - Everything works offline. Nothing leaves the phone unless the user chose the Internet engine.

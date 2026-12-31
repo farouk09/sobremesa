@@ -22,6 +22,10 @@ Clean speech, 22 to 30 FLEURS sentences each, so take these as an order of magni
 |---|---|---|---|---|---|---|---|
 | 3.2 % | 3.6 % | 3.5 % | 3.8 % | 3.9 % | 4.7 % | 6.9 % | 7.6 % |
 
+## One model or two for live translation?
+
+Gemma 4 E2B can also listen by itself, and translate the sound directly. On one synthetic Spanish dinner of 105 seconds, given the prompt from Google's documentation, it misheard far more than Parakeet did and repeated itself without end on one passage. So the live mode keeps two models: Parakeet hears, Gemma translates the text. This is one recording, not a benchmark.
+
 ## Limits
 
 People reading aloud are easier to understand than people laughing with their mouths full. A real dinner will be worse than these numbers.

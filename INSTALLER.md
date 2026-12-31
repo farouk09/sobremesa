@@ -21,9 +21,18 @@ Au-dessus de l'assiette, choisis la langue qu'*ils parlent* et celle que *tu lis
 - Préviens tout le monde que le téléphone écoute. Le son n'est ni enregistré ni envoyé.
 - Un résumé peut se tromper, surtout sur qui a fait quoi. Pour une date, un prix ou un rendez-vous important, vérifie.
 
+## Résumé ou Direct
+
+En haut de l'écran, tu choisis, même pendant l'écoute :
+
+- ***Résumé*** attend une pause et te dit l'essentiel.
+- ***Direct*** affiche ce qu'ils disent au fur et à mesure, puis la traduction de chaque phrase dès qu'elle est finie. Avec *Voix activée* et des écouteurs, tu l'entends. Touche une phrase pour voir ses mots.
+
+*Direct* donne beaucoup plus à lire, et le téléphone travaille sans arrêt : branche-le si le repas est long.
+
 ## Apprendre avec ce qu'ils disent
 
-- Active *J'apprends* : deux ou trois mots utiles apparaissent sous chaque résumé, avec leur sens. Touche *Garder* pour ceux qui te plaisent.
+- En mode *Résumé*, active *J'apprends* : deux ou trois mots utiles apparaissent sous chaque résumé, avec leur sens. Touche *Garder* pour ceux qui te plaisent.
 - Touche un résumé pour voir toutes leurs phrases. *Traduire les phrases* donne la traduction de chacune ; *Écouter* la prononce (avec des écouteurs si l'application écoute encore).
 - Touche n'importe quel mot espagnol pour voir son sens et, si c'est un verbe, sa conjugaison.
 - *Carnet* te fait réviser ce que tu as gardé : le lendemain, puis 3, 7, 16, 35 et 90 jours plus tard.
@@ -34,7 +43,8 @@ Les mots et les conjugaisons viennent d'un vrai dictionnaire, seulement de l'esp
 
 | Problème | Réglage |
 |---|---|
-| Il coupe les histoires | Augmente *Silence avant de résumer* |
+| Les résumés arrivent trop tard | *Rythme des résumés* : *Rapide* |
+| Il coupe les histoires | *Rythme des résumés* : *Patient* |
 | Il parle trop | *Très court* |
 | Il se trompe de sens | Moteur *Internet*, ou *Précis* sur un téléphone de 12 Go de mémoire |
 | Tu veux savoir d'où vient une erreur | *Montrer l'original et les temps* |

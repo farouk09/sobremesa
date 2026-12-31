@@ -22,6 +22,7 @@ Los traductores te dan cada palabra, una detrás de otra, y acabas leyendo subt�
 
 - **Espera al final de la historia.** Tú decides cuánta paciencia tiene.
 - **Resume, no traduce palabra por palabra:** lo esencial, las fechas, los precios, el desenlace.
+- **O traduce en directo.** En el modo *Live* lees cada frase con su traducción mientras hablan. Es nuevo y está menos probado que los resúmenes.
 - **Te avisa cuando te hablan a ti.** Dale tu nombre y el resumen llega antes, en amarillo.
 - **Te lo susurra** en los auriculares.
 - **Te enseña el idioma:** toca un resumen para ver cada frase con su traducción, escucharla y guardarla en un cuaderno de repaso.
@@ -36,6 +37,7 @@ Siete idiomas, en cualquier combinación: español, inglés, francés, alemán, 
 - **En un restaurante ruidoso se pierde:** con mucho ruido de fondo, falla cerca de la mitad de las palabras.
 - **A veces confunde quién hizo qué.** Comprueba un precio, una hora o una promesa.
 - **Con la pantalla apagada va dos o tres veces más lenta.**
+- **El modo en directo hace trabajar al móvil sin parar:** se calienta y gasta más batería.
 - Necesita Android 13, unos 8 GB de memoria y descargar 3,2 GB una vez.
 
 Avisa siempre a los demás de que el móvil está escuchando.

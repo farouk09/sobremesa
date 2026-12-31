@@ -26,8 +26,9 @@ Translation apps give you every word, one after the other. At a table, that mean
 
 | | |
 |---|---|
-| **Waits for the end of the story** | It sums up at a real pause, not in the middle of a sentence. You choose how patient it is. |
+| **Waits for the end of the story** | It sums up at a real pause, not in the middle of a sentence. You choose how patient it is: fast, balanced or patient. |
 | **Sums up, doesn't translate** | One or two sentences: the point, the dates, the prices, the punchline. "Pass the salt" is left out. |
+| **Or translates live** | Switch to *Live* and read every sentence with its translation, while they are still talking. New, and less tested than the summaries. |
 | **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
 | **Whispers** | With earphones in, it reads the summaries to you. |
 | **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
@@ -58,13 +59,15 @@ Tried another one? [Tell us how it went](https://github.com/farouk09/sobremesa/i
 
 - **Hearing:** [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, based on NVIDIA's Parakeet, through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). It won against six other models on Spanish with people talking in the background: [the numbers](docs/benchmarks.md).
 - **Waiting:** [`SummaryGate.kt`](app/src/main/java/app/sobremesa/SummaryGate.kt) decides when a story is over. The model itself can answer "wait, there is more".
-- **Summing up:** [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) on the GPU with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), in its own process: if it crashes, the app keeps listening and starts it again.
+- **Live mode:** [`Direct.kt`](app/src/main/java/app/sobremesa/Direct.kt) reads the open sentence again and again. Once a sentence has been read twice the same way and people have moved on, it is translated.
+- **Summing up and translating:** [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) on the GPU with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), in its own process: if it crashes, the app keeps listening and starts it again.
 
 ## What it can't do
 
 - **A loud restaurant beats it.** With strong background noise, about half the words are wrong. At home, close to the people, it does well.
 - **It mixes up who did what.** It hears words, not faces. Check anything that matters: a price, a time, a promise.
 - **It is slower with the screen off.** Android gives it fewer processor cores: count two to three times longer.
+- **Live mode works the phone harder.** It hears and translates without a break: expect more heat and more battery.
 
 **Be a good guest:** tell people the phone is listening. In many countries you must, and it is a nicer dinner. [What the app keeps and sends](docs/privacy.md).
 
