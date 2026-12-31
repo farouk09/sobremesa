@@ -1,37 +1,80 @@
+<div align="center">
+
+<a href="docs/media/sobremesa.mp4"><img src="docs/media/demo.gif" width="800" alt="People talk in Spanish around a table. The phone waits until they finish, then shows a short summary in English."></a>
+
 # Sobremesa
 
-Application Android qui écoute une conversation en espagnol et la résume en français, à l'écrit ou dans les écouteurs. Elle attend que les gens aient fini avant de résumer.
+**Everyone at the table is laughing. Now you know why.**
 
-Installation : [INSTALLER.md](INSTALLER.md).
+Put your phone on the table. It listens to a conversation in a language you don't speak, lets people finish their story, then tells you in one or two sentences what it was about. No cloud, no account, no subscription.
 
-## Fonctionnement
+[Download for Android](https://github.com/farouk09/sobremesa/releases/latest) · [Watch the film](docs/media/sobremesa.mp4) · [Français](README.fr.md) · [Español](README.es.md)
 
+![Version](https://img.shields.io/github/v/release/farouk09/sobremesa?color=17329B&label=version) ![Android 13+](https://img.shields.io/badge/Android-13%2B-17329B) ![Licence](https://img.shields.io/badge/licence-Apache--2.0-17329B)
+
+</div>
+
+## Why
+
+My in-laws are Spanish. At the table they speak Spanish, fast and all at once, and I don't. My wife can't translate everything.
+
+Translation apps give you every word, one after the other. At a table, that means reading subtitles instead of looking at people. I wanted something closer to a friend who leans over and whispers: *"they're going to the beach on Saturday, leaving at ten, and somebody has to bring the cooler."*
+
+*Sobremesa* is the Spanish word for the time you spend talking at the table after the meal.
+
+## What it does
+
+| | |
+|---|---|
+| **Waits for the end of the story** | It sums up at a real pause, not in the middle of a sentence. You choose how patient it is. |
+| **Sums up, doesn't translate** | One or two sentences: the point, the dates, the prices, the punchline. "Pass the salt" is left out. |
+| **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
+| **Whispers** | With earphones in, it reads the summaries to you. |
+| **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
+| **Stays on the phone** | Speech recognition and summaries run on the device. The sound is never saved or sent. |
+
+It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md).
+
+<div align="center"><img src="docs/media/screens.png" width="900" alt="Three screens: the summaries, the sentences with their translation, the notebook"></div>
+
+## Get it
+
+You need Android 13, about **8 GB of memory** and 5 GB of free space.
+
+1. Download `sobremesa.apk` from the [latest release](https://github.com/farouk09/sobremesa/releases/latest) and open it.
+2. In the app, download the models once, on Wi-Fi: 3.2 GB.
+3. Put the phone in the middle of the table and tap the plate.
+
+| Phone tried | Memory | Summary after a pause |
+|---|---|---|
+| Galaxy S23 Ultra (Android 17) | 8 GB | 2 to 5 seconds |
+
+Tried another one? [Tell us how it went](https://github.com/farouk09/sobremesa/issues/new), it is the most useful thing you can do.
+
+## How it works
+
+<img src="docs/media/how-it-works.png" alt="They talk; the phone hears with Parakeet, waits for a pause, sums up with Gemma 4; you read or hear the summary">
+
+- **Hearing:** [Parakeet TDT 0.6b Ultra](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). It won against six other models on Spanish with people talking in the background: [the numbers](docs/benchmarks.md).
+- **Waiting:** [`SummaryGate.kt`](app/src/main/java/app/sobremesa/SummaryGate.kt) decides when a story is over. The model itself can answer "wait, there is more".
+- **Summing up:** [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) on the GPU with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), in its own process: if it crashes, the app keeps listening and starts it again.
+
+## What it can't do
+
+- **A loud restaurant beats it.** With strong background noise, about half the words are wrong. At home, close to the people, it does well.
+- **It mixes up who did what.** It hears words, not faces. Check anything that matters: a price, a time, a promise.
+- **It is slower with the screen off.** Android gives it fewer processor cores: count two to three times longer.
+
+**Be a good guest:** tell people the phone is listening. In many countries you must, and it is a nicer dinner.
+
+## Build it
+
+```bash
+scripts/fetch-libs.sh && ./gradlew assembleDebug
 ```
-micro du téléphone → détection de voix (Silero) → espagnol écrit (Parakeet Ultra, sur le téléphone)
-                   → SummaryGate : est-ce le moment ? → résumé français (Gemma 4 E2B, E4B ou Gemini) → écran + voix
-```
 
-- `SummaryGate.kt` décide quand résumer : une pause après assez de mots, un long silence, ou un plafond si personne ne s'arrête.
-- `Brain.kt` fait tourner Gemma dans un processus à part : s'il plante ou se fige, l'écoute continue et il redémarre.
-- `Prompt.kt` contient la consigne. Le modèle peut répondre `RIEN` (banalités) ou `ATTENDRE` (histoire en cours).
-- `Models.kt` télécharge les modèles depuis Hugging Face, à une version figée et avec contrôle d'empreinte.
+JDK 17 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has good first issues, such as adding a language or a dictionary.
 
-## Compiler et publier
+## Licence
 
-GitHub Actions compile chaque envoi. Une étiquette `v1.2` publie l'APK dans les *Releases*.
-
-L'APK est signé avec la clé rangée dans `~/.android-signing/sobremesa` et dans les secrets du dépôt. Sans elle, une mise à jour ne s'installe pas par-dessus l'ancienne version.
-
-## Modèles d'écoute comparés
-
-Taux d'erreur par mot sur 60 phrases FLEURS en espagnol (voix réelles, texte lu). Le bruit est simulé : quatre voix en fond et de l'écho.
-
-| Modèle | Propre | Bruit modéré (10 dB) | Bruit fort (3 dB) |
-|---|---|---|---|
-| **Parakeet Ultra 0.6b** | **3,2 %** | **11,2 %** | **47,2 %** |
-| Parakeet v3 0.6b | 3,3 % | 14,8 % | 54,6 % |
-| Canary 180m | 5,3 % | 21,9 % | 66,4 % |
-| Fast Conformer es | 4,7 % | 28,1 % | 68,2 % |
-| Nemotron 3.5 streaming | 4,9 % | 37,4 % | 83,5 % |
-| Moonshine base es | 4,4 % | 47,1 % | 148,4 % |
-| Parakeet Redux | 4,5 % | 64,6 % | 96,3 % |
+The code is [Apache-2.0](LICENSE). Parakeet Ultra is CC BY 4.0, Gemma 4 is Apache-2.0. The dictionary comes from [Wiktionary](https://kaikki.org) and [UniMorph](https://github.com/unimorph/spa), and word frequencies from [FrequencyWords](https://github.com/hermitdave/FrequencyWords): CC BY-SA.
