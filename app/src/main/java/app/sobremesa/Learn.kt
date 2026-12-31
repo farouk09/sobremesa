@@ -180,7 +180,7 @@ fun CarnetScreen(close: () -> Unit) {
     val speaker = rememberSpeaker()
     val muted = live.phase != Phase.OFF && !Voice.headphones(c)
     BackHandler { if (queue != null) queue = null else close() }
-    val due = notes.filter { it.due <= System.currentTimeMillis() }
+    val due = notes.filter { it.step == 0 || it.due <= System.currentTimeMillis() }
     queue?.let { q -> Review(q, notes, turn, speaker, muted, { knew -> turn++; queue = if (knew) q.drop(1) else q.drop(1) + q[0] }) { queue = null }; return }
     Column(Modifier.fillMaxSize().background(Tone.Azul)) {
         Column(Modifier.weight(1f).statusBarsPadding()) {

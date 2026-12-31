@@ -6,6 +6,10 @@
 4. **Ouvre Sobremesa en Wi-Fi**, écris ton prénom et touche *Télécharger 3,2 Go*. C'est à faire une seule fois, et il faut environ 5 Go libres. Si ça coupe, touche de nouveau : le téléchargement reprend.
 5. **Touche l'assiette *Écouter*** et autorise le micro. La première fois, le démarrage peut prendre une minute.
 
+## Les langues
+
+Au-dessus de l'assiette, choisis la langue qu'*ils parlent* et celle que *tu lis* : espagnol, français, anglais, allemand, italien, portugais ou néerlandais. Règle-les avant de toucher l'assiette.
+
 ## À table
 
 - Pose le téléphone au milieu de la table, loin des enceintes et de la télé. Plus il y a de bruit, plus il se trompe.
@@ -13,9 +17,18 @@
 - *Résumer là* force un résumé tout de suite.
 - Pour entendre les résumés, mets tes écouteurs et touche *Voix coupée* pour l'activer. Sans écouteurs, la voix reste muette. Le micro utilisé reste celui du téléphone.
 - Quand on dit ton prénom, le résumé arrive plus vite et s'affiche sur fond jaune.
-- Touche un résumé pour voir l'espagnol d'origine.
+- **Garde l'écran allumé** (l'application s'en charge) et le téléphone branché si le repas est long. Écran éteint, elle écoute toujours, mais les résumés mettent deux à trois fois plus de temps.
 - Préviens tout le monde que le téléphone écoute. Le son n'est ni enregistré ni envoyé.
 - Un résumé peut se tromper, surtout sur qui a fait quoi. Pour une date, un prix ou un rendez-vous important, vérifie.
+
+## Apprendre avec ce qu'ils disent
+
+- Active *J'apprends* : deux ou trois mots utiles apparaissent sous chaque résumé, avec leur sens. Touche *Garder* pour ceux qui te plaisent.
+- Touche un résumé pour voir toutes leurs phrases. *Traduire les phrases* donne la traduction de chacune ; *Écouter* la prononce (avec des écouteurs si l'application écoute encore).
+- Touche n'importe quel mot espagnol pour voir son sens et, si c'est un verbe, sa conjugaison.
+- *Carnet* te fait réviser ce que tu as gardé : le lendemain, puis 3, 7, 16, 35 et 90 jours plus tard.
+
+Les mots et les conjugaisons viennent d'un vrai dictionnaire, seulement de l'espagnol vers le français. Les phrases sont traduites par l'IA du téléphone et peuvent contenir des erreurs. Le téléphone garde ton carnet et la liste des mots déjà montrés, jamais les conversations.
 
 ## Réglages utiles
 
@@ -24,7 +37,7 @@
 | Il coupe les histoires | Augmente *Silence avant de résumer* |
 | Il parle trop | *Très court* |
 | Il se trompe de sens | Moteur *Internet*, ou *Précis* sur un téléphone de 12 Go de mémoire |
-| Tu veux savoir d'où vient une erreur | *Montrer l'espagnol et les temps* |
+| Tu veux savoir d'où vient une erreur | *Montrer l'original et les temps* |
 
 ## Moteur Internet (facultatif)
 

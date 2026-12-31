@@ -13,7 +13,7 @@ import java.io.File
 data class Note(val id: String, val front: String, val back: String, val detail: String, val lang: Lang, val step: Int = 0, val due: Long = 0) {
     /** The interval grows each time the answer was known, and starts again when it was not. */
     fun answered(known: Boolean, now: Long): Note =
-        if (known && now < due) this // Reviewed early: that proves nothing yet.
+        if (known && step > 0 && now < due) this // Reviewed early: that proves nothing yet.
         else if (known) copy(step = step + 1, due = now + DAYS[minOf(step, DAYS.size - 1)] * DAY) else copy(step = 0, due = now + 10 * 60_000L)
     companion object { const val DAY = 86_400_000L; val DAYS = listOf(1, 3, 7, 16, 35, 90) }
 }

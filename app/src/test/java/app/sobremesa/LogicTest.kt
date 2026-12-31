@@ -168,6 +168,7 @@ class LogicTest {
         assertEquals("early answers do not count", n, n.answered(true, 5))
         n = n.answered(true, n.due); assertEquals(4 * Note.DAY, n.due)
         n = n.answered(false, 0); assertEquals(0, n.step); assertEquals(600_000L, n.due)
+        assertEquals("failed then known the same evening", 1, n.answered(true, 60_000).step)
         repeat(20) { n = n.answered(true, n.due) }
         val last = n.due; assertEquals(last + 90 * Note.DAY, n.answered(true, last).due)
     }
