@@ -91,7 +91,7 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
             var sent = false
             while (System.nanoTime() < end) {
                 if (closed) throw InterruptedException()
-                if (dead) throw IOException(t("Le résumeur s'est arrêté", "The summariser stopped"))
+                if (dead) throw IOException(t("Le résumeur s'est arrêté", "The summariser stopped", "El resumidor se ha parado"))
                 if (!sent) {
                     val s = service
                     if (s == null) { Thread.sleep(30); continue }
@@ -103,7 +103,7 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
                 if (a.what == FAILED) throw IOException(a.data.getString("text"))
                 return a
             }
-            throw IOException(t("Le résumeur ne répond plus", "The summariser is not responding"))
+            throw IOException(t("Le résumeur ne répond plus", "The summariser is not responding", "El resumidor no responde"))
         }
 
         fun drop() {
@@ -116,7 +116,7 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
     private fun connect(): Link = link ?: Link().also { l ->
         if (closed) throw InterruptedException()
         link = l
-        if (!c.bindService(Intent(c, BrainService::class.java), l, Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT)) throw IOException(t("Le résumeur ne démarre pas", "The summariser does not start"))
+        if (!c.bindService(Intent(c, BrainService::class.java), l, Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT)) throw IOException(t("Le résumeur ne démarre pas", "The summariser does not start", "El resumidor no arranca"))
         val a = l.ask(INIT, Bundle().apply { putString("path", path) }, 180)
         l.pid = a.arg2
         where = a.data.getString("where").orEmpty()

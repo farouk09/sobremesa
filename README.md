@@ -34,7 +34,7 @@ Translation apps give you every word, one after the other. At a table, that mean
 | **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
 | **Stays on the phone** | Speech recognition and summaries run on the device. The sound is never saved or sent. An optional engine, off by default, sends the text to Google Gemini. |
 
-It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md).
+It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md). The app itself is in English, Spanish and French.
 
 <div align="center"><img src="docs/media/screens.png" width="900" alt="Three screens: the summaries, the sentences with their translation, the notebook"></div>
 

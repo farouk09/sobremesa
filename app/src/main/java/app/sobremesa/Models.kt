@@ -53,7 +53,7 @@ object Models {
             if (from > 0) con.setRequestProperty("Range", "bytes=$from-")
             try {
                 val code = con.responseCode
-                if (code != 200 && code != 206) throw IOException(t("Le serveur a répondu $code pour ${m.name}", "The server answered $code for ${m.name}"))
+                if (code != 200 && code != 206) throw IOException(t("Le serveur a répondu $code pour ${m.name}", "The server answered $code for ${m.name}", "El servidor ha respondido $code para ${m.name}"))
                 val append = code == 206
                 var done = if (append) from else 0L
                 con.inputStream.use { input ->
@@ -71,9 +71,9 @@ object Models {
                 }
             } finally { con.disconnect() }
         }
-        if (part.length() != m.size) throw IOException(t("Téléchargement interrompu (${m.name})", "Download interrupted (${m.name})"))
-        if (sha256(part) != m.sha256) { part.delete(); throw IllegalStateException(t("Fichier abîmé, à retélécharger (${m.name})", "Damaged file, download it again (${m.name})")) }
-        if (!part.renameTo(file(c, m))) throw IOException(t("Impossible d'enregistrer ${m.name}", "Could not save ${m.name}"))
+        if (part.length() != m.size) throw IOException(t("Téléchargement interrompu (${m.name})", "Download interrupted (${m.name})", "Descarga interrumpida (${m.name})"))
+        if (sha256(part) != m.sha256) { part.delete(); throw IllegalStateException(t("Fichier abîmé, à retélécharger (${m.name})", "Damaged file, download it again (${m.name})", "Archivo dañado, descárgalo otra vez (${m.name})")) }
+        if (!part.renameTo(file(c, m))) throw IOException(t("Impossible d'enregistrer ${m.name}", "Could not save ${m.name}", "No se ha podido guardar ${m.name}"))
     }
 
     private fun sha256(f: File): String {

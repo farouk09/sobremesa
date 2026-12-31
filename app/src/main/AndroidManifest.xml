@@ -17,6 +17,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Sobremesa"
         android:largeHeap="true"
+        android:localeConfig="@xml/languages"
         android:theme="@style/Theme.Sobremesa">
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />

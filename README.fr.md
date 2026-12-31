@@ -30,7 +30,7 @@ La *sobremesa*, en espagnol, c'est le temps passé à parler à table après le 
 - **Elle t'apprend la langue.** Touche un résumé pour voir chaque phrase, sa traduction et sa prononciation. En espagnol, touche un mot pour son sens et sa conjugaison. Garde ce qui te plaît dans un carnet à réviser.
 - **Elle reste dans le téléphone.** Le son n'est ni enregistré ni envoyé.
 
-Sept langues, dans les deux sens : espagnol, français, anglais, allemand, italien, portugais, néerlandais.
+Sept langues, dans les deux sens : espagnol, français, anglais, allemand, italien, portugais, néerlandais. L'application elle-même est en français, en anglais et en espagnol.
 
 <img src="docs/media/how-it-works.png" alt="Ils parlent ; le téléphone écoute, attend une pause, résume ; tu lis ou tu entends le résumé">
 

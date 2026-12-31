@@ -83,11 +83,11 @@ class ListenService : Service() {
         try {
             startForeground(1, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (e: Exception) {
-            live.value = Live(error = t("Android refuse le micro. Ouvre l'application puis réessaie.", "Android refuses the microphone. Open the app and try again.")); stopSelf(startId); return START_NOT_STICKY
+            live.value = Live(error = t("Android refuse le micro. Ouvre l'application puis réessaie.", "Android refuses the microphone. Open the app and try again.", "Android no deja usar el micrófono. Abre la aplicación y vuelve a intentarlo.")); stopSelf(startId); return START_NOT_STICKY
         }
         if (live.value.phase != Phase.OFF) return START_NOT_STICKY
         listening = true
-        live.value = Live(Phase.LOADING, t("Je prépare l'écoute", "Getting ready to listen"))
+        live.value = Live(Phase.LOADING, t("Je prépare l'écoute", "Getting ready to listen", "Me preparo para escuchar"))
         val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sobremesa:listen").apply { acquire(8 * 3600_000L) }
         val wav = if (BuildConfig.DEBUG) intent?.getStringExtra("wav") else null
         val stress = if (BuildConfig.DEBUG) intent?.getIntExtra("stress", 0) ?: 0 else 0
@@ -96,8 +96,8 @@ class ListenService : Service() {
             try { session(wav, stress) } catch (_: InterruptedException) {
             } catch (t: Throwable) {
                 Log.e(TAG, "session", t)
-                error = if (t is OutOfMemoryError) t("Il manque de la mémoire. Ferme d'autres applications ou choisis un moteur plus léger.", "Not enough memory. Close other apps or choose a lighter engine.")
-                else t("L'écoute s'est arrêtée : ${t.message ?: t.javaClass.simpleName}", "Listening stopped: ${t.message ?: t.javaClass.simpleName}")
+                error = if (t is OutOfMemoryError) t("Il manque de la mémoire. Ferme d'autres applications ou choisis un moteur plus léger.", "Not enough memory. Close other apps or choose a lighter engine.", "Falta memoria. Cierra otras aplicaciones o elige un motor más ligero.")
+                else t("L'écoute s'est arrêtée : ${t.message ?: t.javaClass.simpleName}", "Listening stopped: ${t.message ?: t.javaClass.simpleName}", "La escucha se ha parado: ${t.message ?: t.javaClass.simpleName}")
             }
             Handler(Looper.getMainLooper()).post {
                 listening = false
@@ -140,10 +140,10 @@ class ListenService : Service() {
             val raw = b.run(Prompt.user(ask), p.brief, p)
             val ms = (System.nanoTime() - t0) / 1_000_000
             if (BuildConfig.DEBUG) Log.i(TAG, "summary forced=${ask.forced} words=${SummaryGate.countWords(ask.text)} in ${ms}ms: $raw")
-            live.update { it.copy(error = null, notice = "", stats = t("Résumé", "Summary") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
+            live.update { it.copy(error = null, notice = "", stats = t("Résumé", "Summary", "Resumen") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
             when (val v = Prompt.parse(raw, p.name.trim())) {
-                Verdict.Wait -> { if (manual) live.update { it.copy(notice = t("L'histoire n'est pas finie", "The story is not over")) }; return false }
-                Verdict.Nothing -> if (manual) live.update { it.copy(notice = t("Rien d'important", "Nothing important")) }
+                Verdict.Wait -> { if (manual) live.update { it.copy(notice = t("L'histoire n'est pas finie", "The story is not over", "La historia no ha terminado")) }; return false }
+                Verdict.Nothing -> if (manual) live.update { it.copy(notice = t("Rien d'important", "Nothing important", "Nada importante")) }
                 is Verdict.Say -> {
                     val card = Card(System.nanoTime(), System.currentTimeMillis(), v.text, v.forYou, ask.text, p.from, p.to)
                     cards.update { (it + card).takeLast(KEEP) }
@@ -175,7 +175,7 @@ class ListenService : Service() {
             if (BuildConfig.DEBUG) Log.i(TAG, "direct lines=${batch.size} words=${SummaryGate.countWords(said)} in ${ms}ms, waiting=${lines.size}: $said > $text")
             val rest = batch.drop(1).map { it.id }.toSet()
             cards.update { l -> l.filter { it.id !in rest }.map { if (it.id == one.id) one.copy(text = text, waiting = false) else it } }
-            live.update { it.copy(error = null, stats = t("Traduction", "Translation") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
+            live.update { it.copy(error = null, stats = t("Traduction", "Translation", "Traducción") + " : ${"%.1f".format(ms / 1000f)} s (${b.where})") }
             if (text.isNotEmpty() && p.voice) voice.say(text)
         }
 
@@ -224,7 +224,7 @@ class ListenService : Service() {
                     val cut = ((words[n].start - .1f) * RATE).toInt().coerceIn(0, sound.size)
                     u.drop(cut); readAt -= cut
                 }
-                live.update { it.copy(saying = if (done) "" else Direct.text(before), stats = if (n > 0) it.stats else t("Écoute", "Heard") + " : ${"%.1f".format(seconds)} s > ${"%.1f".format(cost)} s") }
+                live.update { it.copy(saying = if (done) "" else Direct.text(before), stats = if (n > 0) it.stats else t("Écoute", "Heard", "Escucha") + " : ${"%.1f".format(seconds)} s > ${"%.1f".format(cost)} s") }
             } finally { if (done) { open = null; hearing.decrementAndGet() } }
             return true
         }
@@ -234,7 +234,7 @@ class ListenService : Service() {
                 val ch = chunks.poll()
                 if (ch == null) {
                     val more = try { follow() } catch (t: Throwable) {
-                        Log.e(TAG, "ear", t); live.update { it.copy(error = t("Un passage n'a pas pu être écouté.", "One passage could not be heard."), saying = "") }; false
+                        Log.e(TAG, "ear", t); live.update { it.copy(error = t("Un passage n'a pas pu être écouté.", "One passage could not be heard.", "No se ha podido escuchar un fragmento."), saying = "") }; false
                     }
                     if (!more) Thread.sleep(40)
                     continue
@@ -246,9 +246,9 @@ class ListenService : Service() {
                     if (BuildConfig.DEBUG) Log.i(TAG, "heard ${"%.1f".format(ch.end - ch.start)}s in ${ms}ms: $text")
                     val called = SummaryGate.mentions(text, Settings.prefs.value.name)
                     val n = synchronized(gateLock) { if (text.isNotEmpty()) gate.onSpeech(text, ch.start, ch.end, called); gate.words }
-                    live.update { it.copy(words = n, notice = "", heard = text.ifEmpty { it.heard }, stats = t("Écoute", "Heard") + " : ${"%.1f".format(ch.end - ch.start)} s > ${"%.1f".format(ms / 1000f)} s") }
+                    live.update { it.copy(words = n, notice = "", heard = text.ifEmpty { it.heard }, stats = t("Écoute", "Heard", "Escucha") + " : ${"%.1f".format(ch.end - ch.start)} s > ${"%.1f".format(ms / 1000f)} s") }
                 } catch (t: Throwable) {
-                    Log.e(TAG, "ear", t); live.update { it.copy(error = t("Un passage n'a pas pu être écouté.", "One passage could not be heard.")) }
+                    Log.e(TAG, "ear", t); live.update { it.copy(error = t("Un passage n'a pas pu être écouté.", "One passage could not be heard.", "No se ha podido escuchar un fragmento.")) }
                 } finally { hearing.decrementAndGet() }
             }
         }
@@ -282,7 +282,7 @@ class ListenService : Service() {
         }
 
         try {
-            live.update { it.copy(loading = t("Je réveille le traducteur. La première fois, ça peut prendre une minute.", "Waking up the translator. The first time, it can take a minute.")) }
+            live.update { it.copy(loading = t("Je réveille le traducteur. La première fois, ça peut prendre une minute.", "Waking up the translator. The first time, it can take a minute.", "Estoy despertando al traductor. La primera vez puede tardar un minuto.")) }
             if (!listening) return
             b.prepare()
             shared = b
@@ -311,7 +311,7 @@ class ListenService : Service() {
                 while (chunks.sumOf { it.end - it.start } > 90) {
                     chunks.poll() ?: break
                     hearing.decrementAndGet()
-                    live.update { it.copy(error = t("Le téléphone est trop chargé, j'ai sauté un passage.", "The phone is too busy, I skipped a passage.")) }
+                    live.update { it.copy(error = t("Le téléphone est trop chargé, j'ai sauté un passage.", "The phone is too busy, I skipped a passage.", "El móvil va muy cargado, me he saltado un fragmento.")) }
                 }
             }
 
@@ -324,7 +324,7 @@ class ListenService : Service() {
                     src.read(pcm)
                     if (src.silenced != silenced) {
                         silenced = src.silenced
-                        live.update { it.copy(error = if (silenced) t("Une autre application utilise le micro. Je reprends dès qu'elle le libère.", "Another app is using the microphone. I will continue as soon as it is free.") else null, talking = false, level = 0f) }
+                        live.update { it.copy(error = if (silenced) t("Une autre application utilise le micro. Je reprends dès qu'elle le libère.", "Another app is using the microphone. I will continue as soon as it is free.", "Otra aplicación está usando el micrófono. Sigo en cuanto lo suelte.") else null, talking = false, level = 0f) }
                         if (silenced) { vad.flush(); drain(); now.speaking = false; speech?.end(); speech = null; recent.clear() }
                     }
                     if (silenced) continue // Time stands still for the gate: this is not a pause at the table.
@@ -360,7 +360,7 @@ class ListenService : Service() {
             if (!brainThread.isAlive) try { while (lines.isNotEmpty()) translate() } catch (t: Throwable) { Log.e(TAG, "last lines", t) }
             if (!brainThread.isAlive) synchronized(gateLock) { gate.takeNow() }?.let { last ->
                 live.update { it.copy(thinking = true) }
-                try { summarise(last, false) } catch (t: Throwable) { if (t !is InterruptedException) live.update { it.copy(error = t("Le dernier résumé a échoué : ${t.message}", "The last summary failed: ${t.message}")) } }
+                try { summarise(last, false) } catch (t: Throwable) { if (t !is InterruptedException) live.update { it.copy(error = t("Le dernier résumé a échoué : ${t.message}", "The last summary failed: ${t.message}", "El último resumen ha fallado: ${t.message}")) } }
             }
         } finally {
             listening = false
@@ -378,9 +378,9 @@ class ListenService : Service() {
     private fun note(): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, ListenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, App.CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(t("Sobremesa écoute la table", "Sobremesa is listening to the table"))
+        return Notification.Builder(this, App.CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(t("Sobremesa écoute la table", "Sobremesa is listening to the table", "Sobremesa está escuchando la mesa"))
             .setContentIntent(open).setOngoing(true)
-            .addAction(Notification.Action.Builder(null, t("Arrêter", "Stop"), stop).build()).build()
+            .addAction(Notification.Action.Builder(null, t("Arrêter", "Stop", "Parar"), stop).build()).build()
     }
 
     override fun onDestroy() { listening = false; super.onDestroy() }
@@ -435,7 +435,7 @@ private class MicSource(private val c: Context) : PcmSource {
         c.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS)
             .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }?.let { r.preferredDevice = it }
         r.startRecording()
-        if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); error(t("le micro est occupé par une autre application", "another app is using the microphone")) }
+        if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); error(t("le micro est occupé par une autre application", "another app is using the microphone", "otra aplicación está usando el micrófono")) }
         return r
     }
 
@@ -451,7 +451,7 @@ private class MicSource(private val c: Context) : PcmSource {
             val r = rec.read(into, n, into.size - n)
             if (r >= 0) { n += r; continue }
             // The audio system restarted: reopen the microphone instead of ending the evening.
-            check(++retries <= 10) { t("le micro s'est coupé ($r)", "the microphone went silent ($r)") }
+            check(++retries <= 10) { t("le micro s'est coupé ($r)", "the microphone went silent ($r)", "el micrófono se ha cortado ($r)") }
             runCatching { rec.release() }
             Thread.sleep(500L * retries)
             runCatching { rec = open() }

@@ -99,8 +99,8 @@ enum class Lang(
             "Marta begint op 3 februari in het ziekenhuis van Cádiz en verkoopt haar huis voor € 200.000.",
             "Marta, de zus van iemand, is aangenomen in het ziekenhuis van Cádiz en begint op 3 februari. Ze verkoopt haar huis voor € 200.000 en haar verhuizing wordt betaald."));
 
-    /** The name of the language, in the language of the phone. */
-    val label get() = (if (Locale.getDefault().language == "fr") locale.getDisplayLanguage(Locale.FRENCH) else locale.getDisplayLanguage(Locale.ENGLISH)).replaceFirstChar { it.uppercase() }
+    /** The name of the language, in the language of the app. */
+    val label get() = locale.getDisplayLanguage(Locale.forLanguageTag(t("fr", "en", "es"))).replaceFirstChar { it.uppercase() }
 
     companion object {
         /** The language of the phone when it is one of ours, else English. */

@@ -22,13 +22,13 @@ Los traductores te dan cada palabra, una detrás de otra, y acabas leyendo subt�
 
 - **Espera al final de la historia.** Tú decides cuánta paciencia tiene.
 - **Resume, no traduce palabra por palabra:** lo esencial, las fechas, los precios, el desenlace.
-- **O traduce en directo.** En el modo *Live* lees cada frase con su traducción mientras hablan. Es nuevo y está menos probado que los resúmenes.
+- **O traduce en directo.** En el modo *Directo* lees cada frase con su traducción mientras hablan. Es nuevo y está menos probado que los resúmenes.
 - **Te avisa cuando te hablan a ti.** Dale tu nombre y el resumen llega antes, en amarillo.
 - **Te lo susurra** en los auriculares.
 - **Te enseña el idioma:** toca un resumen para ver cada frase con su traducción, escucharla y guardarla en un cuaderno de repaso.
 - **No sale del móvil.** El sonido no se graba ni se envía.
 
-Siete idiomas, en cualquier combinación: español, inglés, francés, alemán, italiano, portugués y neerlandés. La aplicación está en inglés y en francés.
+Siete idiomas, en cualquier combinación: español, inglés, francés, alemán, italiano, portugués y neerlandés. La aplicación está en español, inglés y francés.
 
 <img src="docs/media/how-it-works.png" alt="Ellos hablan; el móvil escucha, espera una pausa y resume; tú lees o escuchas el resumen">
 

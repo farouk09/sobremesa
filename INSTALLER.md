@@ -10,6 +10,8 @@
 
 Au-dessus de l'assiette, choisis la langue qu'*ils parlent* et celle que *tu lis* : espagnol, français, anglais, allemand, italien, portugais ou néerlandais. Règle-les avant de toucher l'assiette.
 
+Les textes de l'application existent en français, en anglais et en espagnol : *Réglages > Langue de l'application*. Par défaut, elle suit la langue du téléphone.
+
 ## À table
 
 - Pose le téléphone au milieu de la table, loin des enceintes et de la télé. Plus il y a de bruit, plus il se trompe.

@@ -39,10 +39,10 @@ object Tutor {
                 if (BuildConfig.DEBUG) Log.i(ListenService.TAG, "translated: $lines")
                 // A live sentence that had no translation gets it in the list too.
                 if (card.direct && null !in lines) ListenService.cards.update { l -> l.map { if (it.id == card.id && it.text.isEmpty()) it.copy(text = lines.joinToString(" "), waiting = false) else it } }
-                put(Lesson(lines = lines.toList(), error = if (null in lines) t("Il manque des phrases. Réessaie.", "Some sentences are missing. Try again.") else null, cloud = cloud))
+                put(Lesson(lines = lines.toList(), error = if (null in lines) t("Il manque des phrases. Réessaie.", "Some sentences are missing. Try again.", "Faltan frases. Vuelve a intentarlo.") else null, cloud = cloud))
             } catch (e: Throwable) {
                 Log.e(ListenService.TAG, "tutor", e)
-                put(Lesson(lines = lines.toList(), error = if (e is SettingsError) e.message else t("La traduction n'a pas marché. Réessaie.", "The translation failed. Try again.")))
+                put(Lesson(lines = lines.toList(), error = if (e is SettingsError) e.message else t("La traduction n'a pas marché. Réessaie.", "The translation failed. Try again.", "La traducción no ha funcionado. Vuelve a intentarlo.")))
             }
             val turn = ++uses
             work.schedule({ if (turn == uses) { own?.close(); own = null } }, 60, TimeUnit.SECONDS)
@@ -94,7 +94,7 @@ class Speaker(private val c: Context) : AutoCloseable {
             if (tts.speakOffline(lang.locale) >= TextToSpeech.LANG_AVAILABLE) {
                 tts.setSpeechRate(.85f); tts.setAudioAttributes(Voice.MEDIA)
                 tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word")
-            } else android.widget.Toast.makeText(c, t("Il manque la voix en ${lang.prompt}. Installe-la dans les paramètres de synthèse vocale.", "The ${lang.label} voice is missing. Install it in the text-to-speech settings."), android.widget.Toast.LENGTH_LONG).show()
+            } else android.widget.Toast.makeText(c, t("Il manque la voix en ${lang.prompt}. Installe-la dans les paramètres de synthèse vocale.", "The ${lang.label} voice is missing. Install it in the text-to-speech settings.", "Falta la voz en ${lang.label.lowercase()}. Instálala en los ajustes de síntesis de voz."), android.widget.Toast.LENGTH_LONG).show()
         }
         if (ready) go() else waiting = go
     }

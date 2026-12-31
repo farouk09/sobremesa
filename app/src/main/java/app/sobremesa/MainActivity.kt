@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +44,7 @@ class MainActivity : ComponentActivity() {
     private var wav: String? = null
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ListenService.start(this, wav)
-        else ListenService.live.value = Live(error = t("Je ne peux pas écouter sans le micro. Autorise-le dans Paramètres > Applications > Sobremesa.", "I cannot listen without the microphone. Allow it in Settings > Apps > Sobremesa."))
+        else ListenService.live.value = Live(error = t("Je ne peux pas écouter sans le micro. Autorise-le dans Paramètres > Applications > Sobremesa.", "I cannot listen without the microphone. Allow it in Settings > Apps > Sobremesa.", "No puedo escuchar sin el micrófono. Permítelo en Ajustes > Aplicaciones > Sobremesa."))
     }
 
     override fun onCreate(b: Bundle?) {
@@ -106,7 +107,7 @@ private fun Root(start: () -> Unit) {
     val c = LocalContext.current
     val prefs by Settings.prefs.collectAsState()
     val dl by DownloadService.state.collectAsState()
-    var settings by remember { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) } // Stays open when the language of the app changes.
     val missing = remember(prefs.engine, dl.running, dl.error) { Models.missing(c, prefs.engine) }
     var notes by remember { mutableStateOf(false) }
     var card by remember { mutableStateOf<Card?>(null) }
@@ -132,7 +133,7 @@ private fun Title(name: String, right: @Composable RowScope.() -> Unit) = Row(
     right()
 }
 
-private fun go(bytes: Long) = String.format(t("%.1f Go", "%.1f GB"), bytes / 1e9)
+private fun go(bytes: Long) = String.format(t("%.1f Go", "%.1f GB", "%.1f GB"), bytes / 1e9)
 
 @Composable
 private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: () -> Unit) {
@@ -140,19 +141,19 @@ private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: (
     val metered = remember { c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState())) {
-            Title("Sobremesa") { TextButton(openSettings) { Text(t("Réglages", "Settings")) } }
+            Title("Sobremesa") { TextButton(openSettings) { Text(t("Réglages", "Settings", "Ajustes")) } }
             Column(Modifier.padding(horizontal = 24.dp)) {
                 Spacer(Modifier.height(20.dp))
-                Text(t("Ils parlent ${prefs.from.prompt}. Tu lis l'essentiel en ${prefs.to.prompt}.", "They speak ${prefs.from.label}. You read the gist in ${prefs.to.label}."), fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
+                Text(t("Ils parlent ${prefs.from.prompt}. Tu lis l'essentiel en ${prefs.to.prompt}.", "They speak ${prefs.from.label}. You read the gist in ${prefs.to.label}.", "Ellos hablan ${prefs.from.label.lowercase()}. Tú lees lo esencial en ${prefs.to.label.lowercase()}."), fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text(if (prefs.engine == Engine.CLOUD) t("Avec le moteur Internet, le son reste sur le téléphone et le texte entendu part chez Google.", "With the Internet engine, the sound stays on the phone and the text of what was heard goes to Google.")
-                    else t("Tu télécharges tout une seule fois. Ensuite, ça marche sans Internet et rien ne sort du téléphone.", "You download everything once. After that it works offline and nothing leaves the phone."),
+                Text(if (prefs.engine == Engine.CLOUD) t("Avec le moteur Internet, le son reste sur le téléphone et le texte entendu part chez Google.", "With the Internet engine, the sound stays on the phone and the text of what was heard goes to Google.", "Con el motor de Internet, el sonido se queda en el móvil y el texto de lo que se oye va a Google.")
+                    else t("Tu télécharges tout une seule fois. Ensuite, ça marche sans Internet et rien ne sort du téléphone.", "You download everything once. After that it works offline and nothing leaves the phone.", "Lo descargas todo una sola vez. Después funciona sin Internet y nada sale del móvil."),
                     color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
                 Spacer(Modifier.height(24.dp))
                 NameField(prefs.name)
-                if (prefs.engine != Engine.CLOUD && remember { Models.tooSmall(c) }) { Spacer(Modifier.height(12.dp)); Text(t("Ce téléphone a moins de 8 Go de mémoire : les résumés risquent d'être très lents ou de s'arrêter.", "This phone has less than 8 GB of memory: summaries may be very slow, or stop."), color = Tone.Tomato) }
+                if (prefs.engine != Engine.CLOUD && remember { Models.tooSmall(c) }) { Spacer(Modifier.height(12.dp)); Text(t("Ce téléphone a moins de 8 Go de mémoire : les résumés risquent d'être très lents ou de s'arrêter.", "This phone has less than 8 GB of memory: summaries may be very slow, or stop.", "Este móvil tiene menos de 8 GB de memoria: los resúmenes pueden ir muy lentos o pararse."), color = Tone.Tomato) }
                 dl.error?.let { Spacer(Modifier.height(12.dp)); Text(it, color = Tone.Tomato) }
-                if (metered && !dl.running) { Spacer(Modifier.height(12.dp)); Text(t("Tu es sur le réseau mobile. Passe en Wi-Fi si ton forfait est limité.", "You are on mobile data. Switch to Wi-Fi if your plan is limited."), color = Tone.Tomato) }
+                if (metered && !dl.running) { Spacer(Modifier.height(12.dp)); Text(t("Tu es sur le réseau mobile. Passe en Wi-Fi si ton forfait est limité.", "You are on mobile data. Switch to Wi-Fi if your plan is limited.", "Estás usando datos móviles. Cambia a Wi-Fi si tu tarifa es limitada."), color = Tone.Tomato) }
                 Spacer(Modifier.height(20.dp))
             }
         }
@@ -160,12 +161,12 @@ private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: (
             Plate(if (dl.running) dl.done.toFloat() / dl.total else 0f, 0f, dl.checking, 190.dp,
                 label = if (dl.running) "${(100 * dl.done / dl.total)} %" else null)
             Spacer(Modifier.height(10.dp))
-            if (dl.running) Text(if (dl.checking) t("Je vérifie le fichier", "Checking the file") else t("${go(dl.done)} sur ${go(dl.total)}. Tu peux éteindre l'écran.", "${go(dl.done)} of ${go(dl.total)}. You can turn the screen off."), Modifier.height(60.dp).wrapContentHeight(), fontSize = 16.sp)
+            if (dl.running) Text(if (dl.checking) t("Je vérifie le fichier", "Checking the file", "Comprobando el archivo") else t("${go(dl.done)} sur ${go(dl.total)}. Tu peux éteindre l'écran.", "${go(dl.done)} of ${go(dl.total)}. You can turn the screen off.", "${go(dl.done)} de ${go(dl.total)}. Puedes apagar la pantalla."), Modifier.height(60.dp).wrapContentHeight(), fontSize = 16.sp)
             else Button({
                 (c as? android.app.Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
                 c.startForegroundService(Intent(c, DownloadService::class.java))
             }, Modifier.fillMaxWidth().height(60.dp)) {
-                Text(t("Télécharger ${go(bytes)}", "Download ${go(bytes)}"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(t("Télécharger ${go(bytes)}", "Download ${go(bytes)}", "Descargar ${go(bytes)}"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -189,29 +190,29 @@ private fun TableScreen(prefs: Prefs, start: () -> Unit, openSettings: () -> Uni
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
             Title("Sobremesa") {
-                TextButton(openNotes) { Text(t("Carnet", "Notebook")) }
-                TextButton(openSettings) { Text(t("Réglages", "Settings")) }
+                TextButton(openNotes) { Text(t("Carnet", "Notebook", "Cuaderno")) }
+                TextButton(openSettings) { Text(t("Réglages", "Settings", "Ajustes")) }
             }
             Modes(prefs)
             Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(prefs.voice, { Settings.update { it.copy(voice = !it.voice) } }, { Text(if (prefs.voice) t("Voix activée", "Voice on") else t("Voix coupée", "Voice off")) })
+                FilterChip(prefs.voice, { Settings.update { it.copy(voice = !it.voice) } }, { Text(if (prefs.voice) t("Voix activée", "Voice on", "Voz activada") else t("Voix coupée", "Voice off", "Voz apagada")) })
                 if (prefs.hasWords && !prefs.direct) FilterChip(prefs.learn, {
                     Settings.update { it.copy(learn = !it.learn) }
                     if (Settings.prefs.value.learn) cards.lastOrNull { !it.direct }?.let { ListenService.addWords(it.id) }
-                }, { Text(t("J'apprends", "Learn")) })
+                }, { Text(t("J'apprends", "Learn", "Aprendo")) })
             }
             if (cards.isEmpty() && saying.isEmpty()) Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.BottomStart) {
                 Text(when (live.phase) {
-                    Phase.ON -> if (prefs.direct) t("Laisse-les parler. Je traduis chaque phrase.", "Let them talk. I translate every sentence.") else t("Laisse-les parler. Je résume à la première vraie pause.", "Let them talk. I sum up at the first real pause.")
-                    Phase.LOADING, Phase.STOPPING -> t("Je mets la table.", "Setting the table.")
-                    Phase.OFF -> t("Pose le téléphone au milieu de la table.", "Put the phone in the middle of the table.")
+                    Phase.ON -> if (prefs.direct) t("Laisse-les parler. Je traduis chaque phrase.", "Let them talk. I translate every sentence.", "Déjalos hablar. Traduzco cada frase.") else t("Laisse-les parler. Je résume à la première vraie pause.", "Let them talk. I sum up at the first real pause.", "Déjalos hablar. Resumo en la primera pausa de verdad.")
+                    Phase.LOADING, Phase.STOPPING -> t("Je mets la table.", "Setting the table.", "Estoy poniendo la mesa.")
+                    Phase.OFF -> t("Pose le téléphone au milieu de la table.", "Put the phone in the middle of the table.", "Pon el móvil en el centro de la mesa.")
                 }, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
             } else Box(Modifier.fillMaxSize()) {
               LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.Bottom)) {
                 items(cards, key = { it.id }) { if (it.direct) LineRow(it, it === cards.last()) { openCard(it) } else CardRow(it, it === cards.last(), prefs, { word = it }) { openCard(it) } }
                 if (saying.isNotEmpty()) item(key = "saying") { Text(saying.trimEnd('.', '…') + "…", color = Tone.Sky, fontSize = 18.sp, lineHeight = 25.sp) }
               }
-              if (!following) Button({ scope.launch { list.animateScrollToItem(maxOf(0, cards.size - if (saying.isEmpty()) 1 else 0)); following = true } }, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Text(if (prefs.direct) t("Revenir au direct", "Back to live") else t("Voir le dernier résumé", "See the latest summary")) }
+              if (!following) Button({ scope.launch { list.animateScrollToItem(maxOf(0, cards.size - if (saying.isEmpty()) 1 else 0)); following = true } }, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Text(if (prefs.direct) t("Revenir au direct", "Back to live", "Volver al directo") else t("Voir le dernier résumé", "See the latest summary", "Ver el último resumen")) }
             }
         }
         Bottom(live, prefs, start) { ListenService.stop(c) }
@@ -226,8 +227,8 @@ private fun CardRow(card: Card, latest: Boolean, prefs: Prefs, openWord: (String
     val box = if (card.forYou) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 4.dp)).background(Tone.Lemon) else Modifier
     val ink = if (card.forYou) Tone.Noche else Tone.Porcelain
     val soft = if (card.forYou) Tone.Noche.copy(alpha = .75f) else Tone.Sky
-    Column(Modifier.fillMaxWidth().then(box).clickable(onClickLabel = t("Voir ce qu'ils ont dit", "See what they said"), onClick = open).then(if (card.forYou) Modifier.padding(20.dp) else Modifier)) {
-        Text(if (card.forYou) t("On te parle, ${clock.format(Date(card.time))}", "For you, ${clock.format(Date(card.time))}") else clock.format(Date(card.time)), color = soft, fontSize = 15.sp)
+    Column(Modifier.fillMaxWidth().then(box).clickable(onClickLabel = t("Voir ce qu'ils ont dit", "See what they said", "Ver lo que han dicho"), onClick = open).then(if (card.forYou) Modifier.padding(20.dp) else Modifier)) {
+        Text(if (card.forYou) t("On te parle, ${clock.format(Date(card.time))}", "For you, ${clock.format(Date(card.time))}", "Te hablan a ti, ${clock.format(Date(card.time))}") else clock.format(Date(card.time)), color = soft, fontSize = 15.sp)
         Spacer(Modifier.height(2.dp))
         Text(card.text, fontSize = if (latest) 28.sp else 20.sp, lineHeight = if (latest) 35.sp else 27.sp,
             fontWeight = if (latest) FontWeight.Medium else FontWeight.Normal, color = if (latest || card.forYou) ink else ink.copy(alpha = .8f))
@@ -240,7 +241,7 @@ private fun CardRow(card: Card, latest: Boolean, prefs: Prefs, openWord: (String
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Modes(prefs: Prefs) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
-    listOf(t("Résumé", "Summary") to false, t("Direct", "Live") to true).forEachIndexed { i, (label, direct) ->
+    listOf(t("Résumé", "Summary", "Resumen") to false, t("Direct", "Live", "Directo") to true).forEachIndexed { i, (label, direct) ->
         SegmentedButton(prefs.direct == direct, { Settings.update { it.copy(direct = direct) } }, SegmentedButtonDefaults.itemShape(i, 2), icon = {},
             colors = SegmentedButtonDefaults.colors(activeContainerColor = Tone.Porcelain, activeContentColor = Tone.Noche, inactiveContainerColor = Tone.Azul, inactiveContentColor = Tone.Porcelain)) {
             Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -253,12 +254,12 @@ private fun Modes(prefs: Prefs) = SingleChoiceSegmentedButtonRow(Modifier.fillMa
 private fun LineRow(card: Card, latest: Boolean, open: () -> Unit) {
     val box = if (card.forYou) Modifier.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 4.dp)).background(Tone.Lemon) else Modifier
     val ink = if (card.forYou) Tone.Noche else Tone.Porcelain
-    Column(Modifier.fillMaxWidth().then(box).clickable(onClickLabel = t("Voir la phrase et ses mots", "See the sentence and its words"), onClick = open).then(if (card.forYou) Modifier.padding(16.dp) else Modifier)) {
+    Column(Modifier.fillMaxWidth().then(box).clickable(onClickLabel = t("Voir la phrase et ses mots", "See the sentence and its words", "Ver la frase y sus palabras"), onClick = open).then(if (card.forYou) Modifier.padding(16.dp) else Modifier)) {
         Text(card.original, color = if (card.forYou) Tone.Noche.copy(alpha = .75f) else Tone.Sky, fontSize = 16.sp, lineHeight = 22.sp)
         when {
             card.text.isNotEmpty() -> Text(card.text, color = ink, fontSize = if (latest) 26.sp else 22.sp, lineHeight = if (latest) 33.sp else 29.sp, fontWeight = FontWeight.Medium)
             card.waiting -> Text("…", color = ink, fontSize = 26.sp, lineHeight = 33.sp)
-            else -> Text(t("Pas traduit. Touche pour réessayer.", "Not translated. Tap to try again."), color = if (card.forYou) Tone.Noche else Tone.Tomato, fontSize = 16.sp, lineHeight = 22.sp)
+            else -> Text(t("Pas traduit. Touche pour réessayer.", "Not translated. Tap to try again.", "Sin traducir. Toca para reintentar."), color = if (card.forYou) Tone.Noche else Tone.Tomato, fontSize = 16.sp, lineHeight = 22.sp)
         }
     }
 }
@@ -269,21 +270,21 @@ private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit
     Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         live.error?.let { Text(it, Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp), color = Tone.Tomato, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
         if (live.phase == Phase.OFF) { Languages(prefs); Spacer(Modifier.height(10.dp)) }
-        if (live.phase == Phase.OFF) Plate(0f, 0f, false, 200.dp, label = t("Écouter", "Listen"), onClick = start)
+        if (live.phase == Phase.OFF) Plate(0f, 0f, false, 200.dp, label = t("Écouter", "Listen", "Escuchar"), onClick = start)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Side(if (live.phase == Phase.STOPPING) t("Quitter", "Quit") else t("Arrêter", "Stop"), true, stop)
+            Side(if (live.phase == Phase.STOPPING) t("Quitter", "Quit", "Salir") else t("Arrêter", "Stop", "Parar"), true, stop)
             Plate(if (live.thinking) 1f else if (prefs.direct) 0f else live.words / 80f, live.level, live.thinking || !on, 150.dp)
-            if (prefs.direct) Spacer(Modifier.width(98.dp)) else Side(t("Résumer là", "Sum up now"), on && live.words > 0 && !live.thinking) { ListenService.summariseNow = true }
+            if (prefs.direct) Spacer(Modifier.width(98.dp)) else Side(t("Résumer là", "Sum up now", "Resumir ya"), on && live.words > 0 && !live.thinking) { ListenService.summariseNow = true }
         }
         Text(when {
-            live.phase == Phase.OFF -> if (prefs.voice) t("Branche tes écouteurs pour entendre la voix", "Plug in your earphones to hear the voice") else t("Touche l'assiette pour commencer", "Tap the plate to start")
-            live.phase == Phase.STOPPING -> if (prefs.direct) t("Je termine", "Finishing") else t("Je termine le dernier résumé", "Finishing the last summary")
+            live.phase == Phase.OFF -> if (prefs.voice) t("Branche tes écouteurs pour entendre la voix", "Plug in your earphones to hear the voice", "Conecta los auriculares para oír la voz") else t("Touche l'assiette pour commencer", "Tap the plate to start", "Toca el plato para empezar")
+            live.phase == Phase.STOPPING -> if (prefs.direct) t("Je termine", "Finishing", "Estoy terminando") else t("Je termine le dernier résumé", "Finishing the last summary", "Estoy terminando el último resumen")
             !on -> live.loading
             live.notice.isNotEmpty() -> live.notice
-            live.thinking -> t("Je résume", "Summing up")
-            live.words > 0 && !prefs.direct -> t("Je les laisse finir", "Letting them finish")
-            live.talking -> t("Ça parle", "They are talking")
-            else -> t("J'écoute", "Listening")
+            live.thinking -> t("Je résume", "Summing up", "Resumiendo")
+            live.words > 0 && !prefs.direct -> t("Je les laisse finir", "Letting them finish", "Los dejo terminar")
+            live.talking -> t("Ça parle", "They are talking", "Están hablando")
+            else -> t("J'écoute", "Listening", "Escuchando")
         }, Modifier.background(Tone.Noche.copy(alpha = .7f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 17.sp, fontWeight = FontWeight.Medium)
         if (prefs.showSpanish && on) {
             Spacer(Modifier.height(6.dp))
@@ -306,41 +307,46 @@ private fun Side(label: String, enabled: Boolean, onClick: () -> Unit) = Button(
 private fun SettingsScreen(p: Prefs, close: () -> Unit) {
     val live by ListenService.live.collectAsState()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Title(t("Réglages", "Settings")) { TextButton(close) { Text(t("Terminé", "Done")) } }
+        Title(t("Réglages", "Settings", "Ajustes")) { TextButton(close) { Text(t("Terminé", "Done", "Listo")) } }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Head(t("Longueur des résumés", "Length of the summaries"))
+            val c = LocalContext.current
+            Head(t("Langue de l'application", "Language of the app", "Idioma de la aplicación"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val now = AppLang.now(c)
+                AppLang.entries.forEach { l -> FilterChip(l == now, { AppLang.choose(c, l) }, { Text(l.label) }) }
+            }
+            Head(t("Longueur des résumés", "Length of the summaries", "Longitud de los resúmenes"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Detail.entries.forEach { d -> FilterChip(p.detail == d, { Settings.update { it.copy(detail = d) } }, { Text(d.label) }) }
             }
-            Head(t("Rythme des résumés", "Pace of the summaries"))
+            Head(t("Rythme des résumés", "Pace of the summaries", "Ritmo de los resúmenes"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pace.entries.forEach { r -> FilterChip(p.pace == r, { Settings.update { it.copy(pace = r) } }, { Text(r.label) }) }
             }
             Text(p.pace.hint, color = Tone.Sky, fontSize = 14.sp)
-            Head(t("Moteur de résumé", "Summary engine"))
-            val c = LocalContext.current
+            Head(t("Moteur de résumé", "Summary engine", "Motor de resumen"))
             val roomy = remember { Models.fitsPrecise(c) }
             Engine.entries.forEach { e ->
                 val can = live.phase == Phase.OFF && (e != Engine.PRECISE || roomy)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(can) { Settings.update { it.copy(engine = e) } }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(p.engine == e, null, Modifier.padding(12.dp), enabled = can)
-                    Column { Text(e.label, fontSize = 17.sp); Text(if (e == Engine.PRECISE && !roomy) t("Ce téléphone n'a pas assez de mémoire. Il en faut 12 Go.", "This phone does not have enough memory. It takes 12 GB.") else e.hint, color = Tone.Sky, fontSize = 14.sp) }
+                    Column { Text(e.label, fontSize = 17.sp); Text(if (e == Engine.PRECISE && !roomy) t("Ce téléphone n'a pas assez de mémoire. Il en faut 12 Go.", "This phone does not have enough memory. It takes 12 GB.", "Este móvil no tiene memoria suficiente. Hacen falta 12 GB.") else e.hint, color = Tone.Sky, fontSize = 14.sp) }
                 }
             }
-            if (live.phase != Phase.OFF) Text(t("Arrête l'écoute pour changer de moteur.", "Stop listening to change the engine."), color = Tone.Tomato, fontSize = 14.sp)
+            if (live.phase != Phase.OFF) Text(t("Arrête l'écoute pour changer de moteur.", "Stop listening to change the engine.", "Para la escucha para cambiar de motor."), color = Tone.Tomato, fontSize = 14.sp)
             if (p.engine == Engine.CLOUD) OutlinedTextField(p.apiKey, { v -> Settings.update { it.copy(apiKey = v.trim()) } }, Modifier.fillMaxWidth(),
-                label = { Text(t("Clé Gemini (aistudio.google.com)", "Gemini key (aistudio.google.com)")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                label = { Text(t("Clé Gemini (aistudio.google.com)", "Gemini key (aistudio.google.com)", "Clave de Gemini (aistudio.google.com)")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
             NameField(p.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(t("Montrer l'original et les temps", "Show the original and the timings"), fontWeight = FontWeight.Medium)
-                    Text(t("Utile pour comprendre d'où vient une erreur. Sinon, touche un résumé pour voir chaque phrase.", "Useful to see where a mistake comes from. Otherwise, tap a summary to see every sentence."), color = Tone.Sky, fontSize = 14.sp)
+                    Text(t("Montrer l'original et les temps", "Show the original and the timings", "Mostrar el original y los tiempos"), fontWeight = FontWeight.Medium)
+                    Text(t("Utile pour comprendre d'où vient une erreur. Sinon, touche un résumé pour voir chaque phrase.", "Useful to see where a mistake comes from. Otherwise, tap a summary to see every sentence.", "Útil para saber de dónde viene un error. Si no, toca un resumen para ver cada frase."), color = Tone.Sky, fontSize = 14.sp)
                 }
                 Switch(p.showSpanish, { v -> Settings.update { it.copy(showSpanish = v) } })
             }
-            TextButton({ ListenService.cards.value = emptyList() }) { Text(t("Effacer les résumés affichés", "Clear the summaries on screen")) }
-            Text(t("Version ${BuildConfig.VERSION_NAME}. Les conversations ne sont pas enregistrées : elles s'effacent quand l'application se ferme. Seuls ton carnet et la liste des mots déjà montrés restent sur le téléphone.\nDictionnaire : Wiktionnaire et UniMorph, licence CC BY-SA.", "Version ${BuildConfig.VERSION_NAME}. Conversations are not saved: they disappear when the app closes. Only your notebook and the list of words already shown stay on the phone.\nDictionary: Wiktionary and UniMorph, CC BY-SA licence."), color = Tone.Sky, fontSize = 13.sp)
+            TextButton({ ListenService.cards.value = emptyList() }) { Text(t("Effacer les résumés affichés", "Clear the summaries on screen", "Borrar los resúmenes de la pantalla")) }
+            Text(t("Version ${BuildConfig.VERSION_NAME}. Les conversations ne sont pas enregistrées : elles s'effacent quand l'application se ferme. Seuls ton carnet et la liste des mots déjà montrés restent sur le téléphone.\nDictionnaire : Wiktionnaire et UniMorph, licence CC BY-SA.", "Version ${BuildConfig.VERSION_NAME}. Conversations are not saved: they disappear when the app closes. Only your notebook and the list of words already shown stay on the phone.\nDictionary: Wiktionary and UniMorph, CC BY-SA licence.", "Versión ${BuildConfig.VERSION_NAME}. Las conversaciones no se guardan: desaparecen al cerrar la aplicación. Solo tu cuaderno y la lista de palabras ya mostradas se quedan en el móvil.\nDiccionario: Wikcionario y UniMorph, licencia CC BY-SA."), color = Tone.Sky, fontSize = 13.sp)
         }
     }
 }
@@ -350,4 +356,4 @@ private fun Head(t: String) = Text(t, fontSize = 20.sp, fontWeight = FontWeight.
 
 @Composable
 private fun NameField(name: String) = OutlinedTextField(name, { v -> Settings.update { it.copy(name = v) } }, Modifier.fillMaxWidth(),
-    singleLine = true, label = { Text(t("Ton prénom", "Your first name")) }, supportingText = { Text(t("Pour repérer quand on te parle.", "To notice when people talk to you.")) })
+    singleLine = true, label = { Text(t("Ton prénom", "Your first name", "Tu nombre")) }, supportingText = { Text(t("Pour repérer quand on te parle.", "To notice when people talk to you.", "Para notar cuándo te hablan a ti.")) })

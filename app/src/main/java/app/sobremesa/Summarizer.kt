@@ -86,13 +86,13 @@ class GeminiSummarizer : Summarizer {
         contents.put(part(text).put("role", "user"))
         return call(JSONObject().put("systemInstruction", part(Prompt.system(b))).put("contents", contents), p)
             // Refused or empty: asking the same thing again would not help.
-            ?: t("Gemini n'a rien voulu dire de ce passage.", "Gemini would not say anything about this passage.")
+            ?: t("Gemini n'a rien voulu dire de ce passage.", "Gemini would not say anything about this passage.", "Gemini no ha querido decir nada de este fragmento.")
     }
 
-    override fun plain(prompt: String, p: Prefs) = call(JSONObject().put("contents", JSONArray().put(part(prompt).put("role", "user"))), p) ?: throw IOException(t("Gemini n'a rien répondu", "Gemini did not answer"))
+    override fun plain(prompt: String, p: Prefs) = call(JSONObject().put("contents", JSONArray().put(part(prompt).put("role", "user"))), p) ?: throw IOException(t("Gemini n'a rien répondu", "Gemini did not answer", "Gemini no ha respondido"))
 
     private fun call(body: JSONObject, p: Prefs): String? {
-        if (p.apiKey.isBlank()) throw SettingsError(t("Il manque ta clé Gemini dans les réglages.", "Your Gemini key is missing in the settings."))
+        if (p.apiKey.isBlank()) throw SettingsError(t("Il manque ta clé Gemini dans les réglages.", "Your Gemini key is missing in the settings.", "Falta tu clave de Gemini en los ajustes."))
         body.put("generationConfig", JSONObject().put("maxOutputTokens", 900)
             .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
         val con = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
@@ -108,10 +108,10 @@ class GeminiSummarizer : Summarizer {
             val code = con.responseCode
             if (code != 200) {
                 val err = con.errorStream?.bufferedReader()?.readText().orEmpty()
-                if ("API_KEY_INVALID" in err || code == 401 || code == 403) throw SettingsError(t("La clé Gemini est refusée. Vérifie-la dans les réglages.", "The Gemini key was refused. Check it in the settings."))
+                if ("API_KEY_INVALID" in err || code == 401 || code == 403) throw SettingsError(t("La clé Gemini est refusée. Vérifie-la dans les réglages.", "The Gemini key was refused. Check it in the settings.", "Google ha rechazado la clave de Gemini. Revísala en los ajustes."))
                 throw IOException(when {
-                    code == 429 -> t("Limite gratuite de Gemini atteinte. Repasse sur un moteur du téléphone.", "Free Gemini limit reached. Switch back to an engine on the phone.")
-                    else -> t("Gemini a répondu $code", "Gemini answered $code")
+                    code == 429 -> t("Limite gratuite de Gemini atteinte. Repasse sur un moteur du téléphone.", "Free Gemini limit reached. Switch back to an engine on the phone.", "Límite gratuito de Gemini alcanzado. Vuelve a un motor del móvil.")
+                    else -> t("Gemini a répondu $code", "Gemini answered $code", "Gemini ha respondido $code")
                 })
             }
             val parts = JSONObject(con.inputStream.bufferedReader().readText()).optJSONArray("candidates")
