@@ -235,7 +235,6 @@ mesa	n	f	table
 cuenta	n	f	addition; compte
 compra	n	f	courses, achat
 cocina	n	f	cuisine
-cara	n	f	visage
 cara	a		-
 caro	a		cher
 coche	n	m	voiture
@@ -264,7 +263,6 @@ cosa	n	f	chose
 verdad	n	f	vérité
 razón	n	f	raison
 ganas	n	f	envie
-gana	n	f	envie
 suerte	n	f	chance
 cuidado	n	m	soin, prudence
 susto	n	m	frayeur
@@ -335,7 +333,6 @@ mira	i		regarde, tiens !
 anda	i		ça alors ! allez !
 joder	i		putain !
 madre	n	f	mère
-padre	n	m	père
 quedo	a		-
 ido	a		-
 puesto	a		mis, posé
@@ -409,7 +406,6 @@ tomar	v		prendre; boire, manger
 parecer	v		sembler
 pedir	v		demander, commander
 preguntar	v		demander (poser une question)
-soler	v		avoir l’habitude de
 valer	v		valoir
 tardar	v		mettre du temps
 cenar	v		dîner
@@ -462,3 +458,180 @@ arreglar	v		réparer, arranger
 romper	v		casser
 hay	x		il y a
 londres	n	m	-
+# relecture de la version 1.1
+sal	n	f	sel
+vuelta	n	f	tour; retour; monnaie (rendue)
+salida	n	f	sortie; départ
+entrada	n	f	entrée; billet (spectacle)
+llamada	n	f	appel
+parada	n	f	arrêt
+bebida	n	f	boisson
+salado	a		salé
+picante	a		piquant, épicé
+frito	a		frit
+cuchara	n	f	cuillère
+chupar	v		sucer
+papaya	n	f	papaye
+cabecita	n	f	petite tête
+pupila	n	f	pupille
+polla	n	f	bite (très vulgaire)
+capullo	n	m	con, connard (vulgaire); bouton de fleur
+zorra	n	f	salope (insulte vulgaire); renarde
+cabrón	n	m	salaud, connard (vulgaire); bouc
+cabrón	a		-
+cachondo	a		marrant; excité (vulgaire)
+hostia	n	f	putain ! (juron vulgaire); baffe; hostie
+polvo	n	m	poussière; echar un polvo : coucher (vulgaire)
+teta	n	f	nichon (vulgaire)
+pez	n	m	poisson (vivant)
+disco	n	m	disque
+sartén	n	f	poêle
+vanidad	n	f	vanité
+caparazón	n	m	carapace
+detonador	n	m	détonateur
+papa	n	f	pomme de terre (Amérique latine, Canaries)
+policía	n	f	police; policière (el policía : policier)
+presidente	n	m	président
+cliente	n	m	client
+pariente	n	m	parent, proche
+virgen	n	f	vierge
+nueve	n	m	neuf
+bar	n	m	bar, café
+regresar	v		revenir, rentrer
+bolso	n	m	sac à main
+plátano	n	m	banane
+cumplir	v		accomplir, tenir (promesse); cumplir años : avoir … ans
+emergencia	n	f	urgence
+calma	n	f	calme
+fregar	v		laver (vaisselle, sol)
+gemela	n	f	jumelle
+ganga	n	f	bonne affaire
+harto	a		qui en a marre; rassasié
+mínimo	n	m	minimum
+latir	v		battre (cœur)
+preparativos	n	m	préparatifs
+valioso	a		précieux
+cuarto	n	m	chambre, pièce; quart
+sujetar	v		tenir, attacher
+fuera	d		dehors
+gana	n	f	envie
+padre	n	m	père; los padres : les parents
+pelo	n	m	cheveux; poil
+general	n	m	général
+colegio	n	m	école (primaire, parfois secondaire)
+carrera	n	f	études universitaires; course
+contratar	v		embaucher; souscrire
+barrio	n	m	quartier
+escenario	n	m	scène (théâtre)
+pretender	v		vouloir, avoir l’intention de
+caramelo	n	m	bonbon
+embarazo	n	m	grossesse
+expediente	n	m	dossier
+guardería	n	f	crèche
+almacén	n	m	entrepôt
+explotar	v		exploser; exploiter
+despedir	v		licencier; despedirse : dire au revoir
+anciano	a		âgé
+caña	n	f	demi (bière pression); canne
+tapa	n	f	tapa, petite assiette à partager; couvercle
+ración	n	f	grande assiette à partager; portion
+zumo	n	m	jus de fruits
+pasta	n	f	pâtes; fric (familier)
+filete	n	m	steak, escalope
+calabaza	n	f	citrouille, courge
+hamburguesa	n	f	hamburger; steak haché
+vetar	v		-
+alegrar	v		réjouir; alegrarse : être content
+alegro	d		-
+reunir	v		réunir; reunirse : se retrouver
+satisfacer	v		satisfaire
+llover	v		pleuvoir
+ojalá	i		si seulement, pourvu que
+bola	n	f	boule; mensonge (familier)
+lolo	n	m	-
+peor	d		pire, moins bien
+miércoles	i		-
+rendir	v		rendre, être rentable; rendirse : se rendre
+príncipe	a		-
+hasta	d		-
+oeste	n	m	ouest
+préstamo	n	m	prêt, emprunt
+sudor	n	m	sueur
+inicial	n	f	initiale
+aroma	n	m	arôme
+condicional	n	m	conditionnel
+digital	n	f	-
+rasguño	n	m	éraflure, griffure
+apocalipsis	n	m	apocalypse
+bombón	n	m	chocolat (bonbon); beau gosse, canon (familier)
+lema	n	m	devise
+momia	n	f	momie
+cúpula	n	f	coupole
+brote	n	m	bourgeon; début d’épidémie
+linaje	n	m	lignée
+corte	n	m	coupe, coupure; la corte : la cour
+once	n	m	onze
+buda	n	m	-
+cualquiera	n	f	-
+porrista	n	f	pom-pom girl
+aleluya	n	f	-
+guía	n	m	guide; la guía : le guide (livre)
+capital	n	f	capitale; el capital : le capital
+guardia	n	f	garde; el guardia : le gardien, l’agent
+radio	n	f	radio
+defunción	n	f	décès
+mandarina	n	f	mandarine
+adivinanza	n	f	devinette
+tibia	n	f	tibia
+damisela	n	f	demoiselle
+estrangulación	n	f	strangulation
+ermitaño	n	m	ermite
+diácono	n	m	diacre
+grosor	n	m	épaisseur
+mano	n	f	main
+este	a		-
+ese	a		-
+un	a		-
+si	n	m	-
+vera	n	f	-
+tuya	n	f	-
+buscar	v		chercher
+negociar	v		négocier
+banco	n	m	banc; banque
+cometer	v		commettre
+armar	v		monter, assembler; armer
+bolsa	n	f	sac, sachet; bourse
+costar	v		coûter; me cuesta : j’ai du mal à
+último	a		dernier
+corazón	n	m	cœur; mon cœur (mot tendre)
+caballo	n	m	cheval
+sol	n	m	soleil
+tienda	n	f	magasin; tente
+cámara	n	f	appareil photo, caméra
+fallar	v		échouer, rater
+mandar	v		envoyer; commander
+doler	v		faire mal
+suceder	v		se passer, arriver
+montón	n	m	tas; un montón : plein, beaucoup
+demasiado	a		trop de
+cerrar	v		fermer
+ciudad	n	f	ville
+notar	v		remarquer, sentir
+hospital	n	m	hôpital
+daño	n	m	mal, dégât
+pesar	v		peser
+acercar	v		approcher; acercarse : s’approcher
+siquiera	d		au moins; ni siquiera : même pas
+música	n	f	musique
+llave	n	f	clé
+ventana	n	f	fenêtre
+manejar	v		manier; conduire (Amérique latine)
+quemar	v		brûler
+falta	n	f	faute; manque
+oler	v		sentir (une odeur)
+adelante	d		devant, en avant; ¡adelante! : entrez
+cariño	n	m	affection; chéri, chérie
+cara	n	f	visage
+detener	v		arrêter
+convertir	v		transformer; convertirse en : devenir
+soler	v		avoir l’habitude de

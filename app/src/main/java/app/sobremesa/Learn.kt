@@ -68,6 +68,7 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
     val c = LocalContext.current
     val lessons by Tutor.lessons.collectAsState()
     val live by ListenService.live.collectAsState()
+    val prefs by Settings.prefs.collectAsState()
     val lesson = lessons[card.id] ?: Lesson()
     val said = remember(card.id) { Prompt.sentences(card.original) }
     val words = card.from == Lang.ES && card.to == Lang.FR
@@ -98,12 +99,13 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
             }
         }
         if (lesson.lines.count { it != null } < said.size) Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (prefs.engine == Engine.CLOUD) { Text(t("Ces phrases seront envoyées à Google.", "These sentences will be sent to Google."), color = Tone.Lemon, fontSize = 15.sp, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp)) }
             lesson.error?.let { Text(it, color = Tone.Tomato, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp)) }
             Button({ Tutor.translate(c, card) }, Modifier.fillMaxWidth().height(60.dp), enabled = !lesson.busy,
                 colors = ButtonDefaults.buttonColors(disabledContainerColor = Tone.Azul, disabledContentColor = Tone.Porcelain)) {
-                Text(if (lesson.busy) t("Je traduis", "Translating") else t("Traduire les phrases", "Translate the sentences"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(if (lesson.busy) t("Je traduis", "Translating") else if (lesson.lines.any { it != null }) t("Traduire ce qui manque", "Translate what is missing") else t("Traduire les phrases", "Translate the sentences"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
-        } else Text(t("Traduit par l'IA du téléphone : elle peut se tromper.", "Translated by the AI on your phone: it can be wrong."), Modifier.fillMaxWidth().background(Tone.Noche).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 10.dp), color = Tone.Sky, fontSize = 14.sp)
+        } else Text(if (lesson.cloud) t("Traduit par Gemini, sur Internet : il peut se tromper.", "Translated by Gemini, on the Internet: it can be wrong.") else t("Traduit par l'IA du téléphone : elle peut se tromper.", "Translated by the AI on your phone: it can be wrong."), Modifier.fillMaxWidth().background(Tone.Noche).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 10.dp), color = Tone.Sky, fontSize = 14.sp)
     }
     word?.let { WordSheet(it, speaker, muted) { word = null } }
 }
@@ -140,7 +142,7 @@ fun WordSheet(form: String, speaker: Speaker, muted: Boolean, close: () -> Unit)
                 if (r.word.kind != 'x') Row(Modifier.offset(x = (-12).dp)) {
                     val colors = ButtonDefaults.textButtonColors(contentColor = Tone.Azul)
                     TextButton({ Carnet.toggle(note) }, colors = colors) { Text(if (kept(note.id)) "Gardé dans le carnet" else t("Garder", "Keep"), fontWeight = FontWeight.Bold) }
-                    TextButton({ Carnet.knows(r.word); close() }, colors = colors) { Text("Je connais déjà") }
+                    if (!kept(note.id)) TextButton({ Carnet.knows(r.word); ListenService.forget(r.word); close() }, colors = colors) { Text("Je connais déjà") }
                 }
             }
         }
@@ -172,6 +174,7 @@ fun CarnetScreen(close: () -> Unit) {
     val c = LocalContext.current
     val notes by Carnet.notes.collectAsState()
     val live by ListenService.live.collectAsState()
+    val prefs by Settings.prefs.collectAsState()
     var queue by remember { mutableStateOf<List<String>?>(null) }
     var turn by remember { mutableIntStateOf(0) }
     val speaker = rememberSpeaker()
@@ -185,7 +188,7 @@ fun CarnetScreen(close: () -> Unit) {
             if (notes.isEmpty()) Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Bottom) {
                 Text(t("Garde les mots qui te plaisent.", "Keep the words you like."), fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
-                Text(t("Active « J'apprends » pendant le repas, ou touche un résumé et choisis un mot ou une phrase. Tu les réviseras ici.", "Tap a summary, translate it, and keep the sentences you want to learn. You will review them here."), color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
+                Text(if (prefs.hasWords) "Active « J'apprends » pendant le repas, ou touche un résumé et choisis un mot ou une phrase. Tu les réviseras ici." else t("Touche un résumé, traduis ses phrases et garde celles qui te plaisent. Tu les réviseras ici.", "Tap a summary, translate it, and keep the sentences you want to learn. You will review them here."), color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
             } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(notes.asReversed(), key = { it.id }) { n ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +203,7 @@ fun CarnetScreen(close: () -> Unit) {
         }
         if (notes.isNotEmpty()) Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp)) {
             Button({ queue = (due.ifEmpty { notes }).map { it.id }.shuffled().take(20) }, Modifier.fillMaxWidth().height(60.dp)) {
-                Text(if (due.isEmpty()) t("Tout est su, réviser quand même", "All known, review anyway") else t("Réviser (${due.size})", "Review (${due.size})"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(if (due.isEmpty()) t("Rien à réviser, revoir quand même", "Nothing due, review anyway") else t("Réviser (${due.size})", "Review (${due.size})"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -240,8 +243,8 @@ private fun Review(queue: List<String>, notes: List<Note>, turn: Int, speaker: S
 /** Who speaks what: shown right above the plate, because it must be right before listening starts. */
 @Composable
 fun Languages(p: Prefs) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Pick(t("Ils parlent", "They speak"), p.from, Modifier.weight(1f)) { l -> Settings.update { it.copy(from = l) } }
-    Pick(t("Je lis en", "I read"), p.to, Modifier.weight(1f)) { l -> Settings.update { it.copy(to = l) } }
+    Pick(t("Ils parlent", "They speak"), p.from, Modifier.weight(1f)) { l -> Settings.update { if (l == it.to) it.copy(from = l, to = it.from) else it.copy(from = l) } }
+    Pick(t("Je lis en", "I read"), p.to, Modifier.weight(1f)) { l -> Settings.update { if (l == it.from) it.copy(to = l, from = it.to) else it.copy(to = l) } }
 }
 
 @Composable

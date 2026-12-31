@@ -301,6 +301,8 @@ class ListenService : Service() {
             if (BuildConfig.DEBUG) Log.i(TAG, "words: " + found.joinToString { "${it.form} > ${it.word.withArticle} = ${it.word.fr}" })
             cards.update { l -> l.map { if (it.id == id) it.copy(words = found) else it } }
         }
+        /** The user knows this word: stop showing it. */
+        fun forget(w: Word) = cards.update { l -> l.map { c -> if (c.words.any { it.word.key == w.key }) c.copy(words = c.words.filter { it.word.key != w.key }) else c } }
         fun start(c: Context, wav: String? = null, stress: Int = 0) =
             c.startForegroundService(Intent(c, ListenService::class.java).putExtra("wav", wav).putExtra("stress", stress))
         fun stop(c: Context) { c.startService(Intent(c, ListenService::class.java).setAction(STOP)) }

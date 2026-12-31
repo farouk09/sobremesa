@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.update
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-data class Lesson(val busy: Boolean = false, val lines: List<String?> = emptyList(), val error: String? = null)
+data class Lesson(val busy: Boolean = false, val lines: List<String?> = emptyList(), val error: String? = null, val cloud: Boolean = false)
 
 /** Translates the sentences of a card when asked. Shares the summariser while listening, else wakes one up for a minute. */
 object Tutor {
@@ -24,6 +24,7 @@ object Tutor {
         val said = Prompt.sentences(card.original)
         // Only what is still missing: after a failure, the lines already there stay.
         val lines = MutableList(said.size) { before?.lines?.getOrNull(it) }
+        val cloud = Settings.prefs.value.engine == Engine.CLOUD
         put(Lesson(busy = true, lines = lines.toList()))
         work.execute {
             try {
@@ -36,7 +37,7 @@ object Tutor {
                     put(Lesson(busy = true, lines = lines.toList()))
                 }
                 if (BuildConfig.DEBUG) Log.i(ListenService.TAG, "translated: $lines")
-                put(Lesson(lines = lines.toList(), error = if (null in lines) t("Il manque des phrases. Réessaie.", "Some sentences are missing. Try again.") else null))
+                put(Lesson(lines = lines.toList(), error = if (null in lines) t("Il manque des phrases. Réessaie.", "Some sentences are missing. Try again.") else null, cloud = cloud))
             } catch (e: Throwable) {
                 Log.e(ListenService.TAG, "tutor", e)
                 put(Lesson(lines = lines.toList(), error = if (e is SettingsError) e.message else t("La traduction n'a pas marché. Réessaie.", "The translation failed. Try again.")))

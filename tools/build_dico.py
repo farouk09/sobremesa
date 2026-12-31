@@ -19,7 +19,7 @@ for l in open(f'{SRC}/es_50k.txt', encoding='utf8'):
     w, c = l.split(); freq[w] = int(c)
 
 def clean(g):
-    g = re.sub(r'\\\\.*?\\\\', '', g)
+    if re.search(r'\^\(|→|\\|^\s*[:+]|vulve|pénis|gland du|tailler une pipe|\bpute\b|relation sexuelle', g) or g.count('(') != g.count(')'): return None
     g = re.sub(r'^\s*(\([^)]*\)\s*)+', '', g)
     if re.search(r'manquante|compléter|Variante|acceptations|orthograph|lettre|quel que soit son genre|note d’usage|^\W*$|\w+ : ', g): return None
     if len(g) > 45: g = re.sub(r'\s*\([^)]*\)', '', g)
@@ -48,13 +48,14 @@ for l in open(f'{SRC}/fr_es.jsonl', encoding='utf8'):
         entry_gender[w, p] = 'f' if 'feminine' in t and 'masculine' not in t else 'm' if 'masculine' in t and 'feminine' not in t else ''
 
 # Corrections : mot, nature, genre, sens. Un sens « - » retire l'entrée.
-gender = {}
+gender, corrected = {}, set()
 for l in open(os.path.join(os.path.dirname(__file__), 'corrections.tsv'), encoding='utf8'):
     if not l.strip() or l.startswith('#'): continue
     w, p, g, fr = l.rstrip('\n').split('\t')
-    if fr == '-': glosses.pop((w, p), None); continue
-    glosses[w, p] = fr.split('; ')
+    if fr == '-': glosses.pop((w, p), None); corrected.discard((w, p)); continue
+    glosses[w, p] = fr.split('; '); corrected.add((w, p))
     if g: gender[w] = g
+morph = {}
 
 TENSES = [('IND;PRS', 'p'), ('IND;PST;PFV', 's'), ('IND;PST;IPFV', 'i'), ('IND;FUT', 'f'), ('SBJV;PRS', 'j'),
           ('COND', 'c'), ('SBJV;PST;LGSPEC1', 'k')]
@@ -74,7 +75,7 @@ for l in open(f'{SRC}/spa', encoding='utf8'):
         elif re.fullmatch(r'V;POS;IMP;2;(SG;INFM|PL|PL;INFM)', tag) and not re.search(r'[áéí]$', form): forms[form].add((lemma, 'v', 'imp'))
     elif tag.startswith('N;') and (lemma, 'n') in glosses:
         forms[form].add((lemma, 'n', 'pl' if tag.endswith('PL') else ''))
-        if tag.endswith('SG') and lemma == form: gender[lemma] = 'm' if 'MASC' in tag else 'f'
+        if tag.endswith('SG') and lemma == form: morph[lemma] = 'm' if 'MASC' in tag else 'f'
     elif tag.startswith('ADJ') and (lemma, 'a') in glosses: forms[form].add((lemma, 'a', ''))
 
 # Verbs that UniMorph lacks, some of them very common: tener, venir, poner.
@@ -114,6 +115,12 @@ for lemma, c in conj.items():
 for (w, p) in glosses: 
     if p in 'ndaix': forms[w].add((w, p, ''))
 
+# « hermana » is the sister, not « brother, feminine »; « abuelos » comes from abuelo, not from abuela.
+for f, r in forms.items():
+    nouns = {l for l, p, _ in r if p == 'n'}
+    own = nouns & {f} or nouns & {f[:-1], f[:-2]} if f.endswith('s') else nouns & {f}
+    if own: forms[f] = {x for x in r if x[1] != 'n' or x[0] in own}
+
 # A form such as « para » or « casa » belongs to several words. Share its count between them in
 # proportion to how common each word is through its own forms, and repeat until it settles.
 owners = {f: sorted({(l, p) for l, p, _ in r}) for f, r in forms.items() if f in freq}
@@ -125,12 +132,15 @@ for _ in range(12):
         w = [score[k] * (3 if k[0] == f else 1) for k in o]; t = sum(w)
         for k, x in zip(o, w): new[k] += freq[f] * x / t
     score = {k: new[k] + 1 for k in score}
-ranked = [k for k in sorted(score, key=lambda k: -score[k]) if score[k] >= 300][:12000]
+score.update({k: 1.0 for k in corrected if k not in score})
+ranked = [k for k in sorted(score, key=lambda k: -score[k]) if score[k] >= 300 or k in corrected][:12000]
 keep = {k: i for i, k in enumerate(ranked)}
+lost = corrected - set(keep)
+if lost: sys.exit(f'Corrections perdues : {sorted(lost)}')
 
 with open(f'{OUT}/dico.tsv', 'w', encoding='utf8') as o:
     for (w, p), r in keep.items():
-        g = (gender.get(w) or entry_gender.get((w, p), '')) if p == 'n' else ''
+        g = (gender.get(w) or entry_gender.get((w, p)) or morph.get(w, '')) if p == 'n' else ''
         o.write(f"{w}\t{p}\t{g}\t{'; '.join(glosses[w, p])}\t{score[w, p]:.0f}\n")
 n = 0
 with open(f'{OUT}/formes.tsv', 'w', encoding='utf8') as o:
@@ -141,3 +151,6 @@ with open(f'{OUT}/verbes.tsv', 'w', encoding='utf8') as o:
     v = sorted(l for l in table if (l, 'v') in keep)
     for l in v: o.write(l + '\t' + '\t'.join(','.join(table[l].get(t, [''] * 6)) for _, t in TENSES) + '\n')
 print(len(keep), 'mots,', n, 'formes,', len(v), 'verbes')
+for w, p in ranked[:6000]:
+    if p == 'n' and w not in gender and entry_gender.get((w, p)) and morph.get(w) and entry_gender[w, p] != morph[w]:
+        print('genre à vérifier :', w, entry_gender[w, p], morph[w], glosses[w, p])

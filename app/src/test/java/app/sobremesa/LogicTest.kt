@@ -119,6 +119,29 @@ class LogicTest {
         assertEquals("subjonctif présent", Reading.TENSES[dico.conjugation("salir")!!.entries.first { it.value[0] == "salga" }.key])
     }
 
+    @Test fun setPhrasesNeedTheirContext() {
+        fun say(s: String) = dico.sayings(listOf(s)).map { it.lemma }
+        assertEquals(listOf("qué va"), say("¡Qué va! No me gusta."))
+        assertTrue(say("¿Qué va a hacer Antonio?").isEmpty())
+        assertEquals(listOf("ya está"), say("Bueno, ya está."))
+        assertTrue(say("Antonio ya está en Cádiz.").isEmpty())
+        assertEquals(listOf("cada vez más"), say("Está cada vez más caro."))
+        assertEquals(listOf("en casa de"), say("Cenamos en casa de Carmen."))
+        assertTrue(say("No me enteré de nada.").isEmpty())
+    }
+
+    @Test fun familyAndPoliteOrders() {
+        for (w in listOf("hermana", "hija", "cuñada", "vecina", "tía")) assertEquals(w, dico.read(w).first().word.lemma)
+        for ((f, l) in listOf("abuelos" to "abuelo", "suegros" to "suegro", "novios" to "novio")) assertEquals(l, dico.read(f).first().word.lemma)
+        assertEquals("sentar", dico.read("siéntese").first().word.lemma)
+        assertEquals("sentar", dico.read("sentaos").first().word.lemma)
+        assertEquals("decir", dico.read("dígame").first().word.lemma)
+        assertEquals("ir", dico.read("vete").first().word.lemma)
+        val rude = dico.teach("Eres un cabrón, te lo dije en la playa.", { false }, 9).map { it.word.lemma }
+        assertFalse("cabrón" in rude)
+        assertEquals("mañana.d", dico.teach("Nos vamos mañana.", { false }, 9).first { it.form == "mañana" }.word.key)
+    }
+
     @Test fun teachesOnlyRealUsefulWords() {
         val w = dico.teach("Oye, el sábado vamos a la playa de Bolonia. Hay que llevar la sombrilla y la nevera, y comemos en el chirendito con Carmen.", { false }, 9).map { it.word.lemma }
         println("TEACH $w")
