@@ -230,7 +230,7 @@ class ListenService : Service() {
                 val words = if (sound.size < BLOCK) emptyList() else read(sound) { Direct.words(it.tokens, it.timestamps) }
                 cost = (System.nanoTime() - t0) / 1e9
                 if (BuildConfig.DEBUG) Log.i(TAG, "following ${"%.1f".format(seconds)}s in ${(cost * 1000).toInt()}ms${if (done) " (end)" else ""}: ${Direct.text(words)}")
-                val n = if (done) words.size else Direct.settled(before, words, seconds)
+                val n = if (done) words.size else Direct.settled(before, words, seconds, Settings.prefs.value.from)
                 if (n > 0) line(words.take(n))
                 before = words.drop(n)
                 if (n > 0 && !done) {

@@ -87,8 +87,8 @@ class LogicTest {
     }
 
     @Test fun aFullStopDoesNotAlwaysEndASentence() {
-        for (x in listOf("Wir fahren am 3. Februar nach Cádiz mit", "Ayer vi al Sr. García en la plaza", "J'ai vu M. Dupont au marché ce matin")) assertEquals(x, 0, Direct.settled(said(x), said(x), 5.0))
-        val y = said("Trabajo hasta las 2. Voy después en coche"); assertEquals("a number may also end one: the comma and length rules take over", 0, Direct.settled(y, y, 5.0))
+        for (x in listOf("Wir fahren am 3. Februar nach Cádiz mit", "Ayer vi al Sr. García en la plaza", "J'ai vu M. Dupont au marché ce matin")) assertEquals(x, 0, Direct.settled(said(x), said(x), 5.0, Lang.DE))
+        val y = said("Trabajo hasta las 2. Voy después en coche"); assertEquals(4, Direct.settled(y, y, 5.0))
         val z = said("Son 600. Vale, muy bien"); assertEquals(2, Direct.settled(z, z, 5.0))
     }
 

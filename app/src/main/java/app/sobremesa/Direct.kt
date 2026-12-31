@@ -37,18 +37,18 @@ object Direct {
      * How many words at the start of [now] are settled: a whole sentence, read twice the same way, with at least
      * two more words after it. When nobody ever ends a sentence, a comma is enough, then anything read twice.
      */
-    fun settled(before: List<Said>, now: List<Said>, seconds: Double): Int {
+    fun settled(before: List<Said>, now: List<Said>, seconds: Double, from: Lang = Lang.ES): Int {
         var same = 0
         while (same < minOf(before.size, now.size) && alike(before[same].text, now[same].text)) same++
         val most = minOf(same, now.size - 2)
-        for (i in most downTo 1) if (ends(now[i - 1].text)) return i
+        for (i in most downTo 1) if (ends(now[i - 1].text, from)) return i
         if (seconds >= LONG) for (i in most downTo 4) if (now[i - 1].text.last() in ",;:") return i
         return if (seconds >= TOO_LONG && most >= 6) most else 0
     }
 
     /** « 3. Februar », « Sr. García », « M. Dupont »: a full stop that ends nothing. */
-    private fun ends(w: String) = w.last() in "?!…" || w.last() == '.' && !SHORT.matches(w)
-    private val SHORT = Regex("(\\d{1,2}|\\p{L}|Sr|Sra|Srta|Dr|Dra|Don|Mr|Mrs|Ms|St|Hr|Fr|Mme|Mlle|Sig|Dott|Prof|Dhr|Mevr)\\.", RegexOption.IGNORE_CASE)
+    private fun ends(w: String, from: Lang) = w.last() in "?!…" || w.last() == '.' && !SHORT.matches(w) && !(from == Lang.DE && w.length <= 3 && w[0].isDigit())
+    private val SHORT = Regex("(\\p{L}|Sr|Sra|Srta|Dr|Dra|Don|Mr|Mrs|Ms|St|Hr|Fr|Mme|Mlle|Sig|Dott|Prof|Dhr|Mevr)\\.", RegexOption.IGNORE_CASE)
 
     /** Capitals, punctuation and « 10 » for « diez » change from one reading to the next: that is still the same word. */
     private fun alike(a: String, b: String) = plain(a) == plain(b) || a.any(Char::isDigit) != b.any(Char::isDigit)
