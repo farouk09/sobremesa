@@ -42,7 +42,7 @@ class BrainService : Service() {
                     Message.obtain(null, READY, m.arg1, Process.myPid()).apply { data = Bundle().apply { putString("where", gemma!!.where) } }
                 } else {
                     val text = if (m.what == PLAIN) gemma!!.plain(d.getString("text")!!) else gemma!!.run(d.getString("text")!!,
-                        Brief(d.getString("name")!!, Detail.valueOf(d.getString("detail")!!), Lang.valueOf(d.getString("from")!!), Lang.valueOf(d.getString("to")!!)))
+                        Brief(d.getString("name")!!, Detail.valueOf(d.getString("detail")!!), Lang.valueOf(d.getString("from")!!), Lang.valueOf(d.getString("to")!!), d.getBoolean("direct")))
                     Message.obtain(null, RESULT, m.arg1, 0).apply { data = Bundle().apply { putString("text", text) } }
                 }
             } catch (t: Throwable) {
@@ -133,10 +133,10 @@ class RemoteGemma(private val c: Context, private val path: String) : Summarizer
     @Synchronized override fun prepare() { try { twice { connect() } } catch (t: Throwable) { reset(); throw t } }
 
     // The listening thread and a tap on « Traduire » may ask at the same time: one waits for the other.
-    @Synchronized override fun run(ask: SummaryGate.Ask, p: Prefs): String = twice {
+    @Synchronized override fun run(text: String, b: Brief, p: Prefs): String = twice {
         connect().ask(RUN, Bundle().apply {
-            putString("text", Prompt.user(ask)); putString("name", p.name); putString("detail", p.detail.name)
-            putString("from", p.from.name); putString("to", p.to.name)
+            putString("text", text); putString("name", b.name); putString("detail", b.detail.name)
+            putString("from", b.from.name); putString("to", b.to.name); putBoolean("direct", b.direct)
         }, 60).data.getString("text").orEmpty()
     }
 

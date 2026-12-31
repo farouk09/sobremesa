@@ -1,7 +1,7 @@
 package app.sobremesa
 
 /** Decides *when* to summarise, so that people get to finish their story. Times are in seconds of audio heard. */
-class SummaryGate(var pauseSec: Double = 1.8) {
+class SummaryGate(var pace: Pace = Pace.PATIENT) {
     data class Ask(val text: String, val forced: Boolean, val start: Double = 0.0)
 
     private val buffer = mutableListOf<String>()
@@ -13,8 +13,9 @@ class SummaryGate(var pauseSec: Double = 1.8) {
 
     val words: Int get() = buffer.sumOf { countWords(it) }
 
-    /** The patience slider also stretches the limits used when nobody ever pauses. */
-    private val patience get() = (pauseSec / 1.8).coerceIn(0.6, 2.5)
+    /** The fast pace never lets the model ask for the rest of the story. */
+    private val hurried get() = pace == Pace.FAST
+    private val maxWords get() = maxOf(45.0, 140 * pace.maxSec / 65)
 
     /** [urgent]: the listener's name was heard, so the answer is needed right after this sentence. */
     fun onSpeech(text: String, start: Double, end: Double, urgent: Boolean = false) {
@@ -29,16 +30,16 @@ class SummaryGate(var pauseSec: Double = 1.8) {
     fun poll(now: Double, speaking: Boolean): Ask? {
         if (buffer.isEmpty()) return null
         val silence = if (speaking) 0.0 else now - lastSpeechEnd
-        val idle = silence >= IDLE
+        val idle = silence >= if (hurried) IDLE / 2 else IDLE
         // The model asked to wait but nobody said anything more: one last request, forced.
         if (!fresh) return if (lastChance && idle) take(true) else null
         val age = now - bufferStart
-        val full = words >= 140 * patience || age >= 65 * patience
+        val full = words >= maxWords || age >= pace.maxSec
         // Nobody pauses: ask anyway, but the model may still answer "wait, the story is not over".
-        val long = words >= 80 * patience || age >= 40 * patience
-        val pause = silence >= pauseSec && words >= 12
+        val long = words >= .57 * maxWords || age >= .6 * pace.maxSec
+        val pause = silence >= pace.pauseSec && words >= if (hurried) 8 else 12
         val called = urgent && silence >= 0.8
-        return if (full || idle || pause || long || called) take(full || idle) else null
+        return if (full || idle || pause || called || long && !hurried) take(full || idle || hurried) else null
     }
 
     fun takeNow(): Ask? = if (buffer.isEmpty()) null else take(true)

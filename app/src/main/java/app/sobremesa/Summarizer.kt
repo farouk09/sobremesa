@@ -21,7 +21,7 @@ interface Summarizer : AutoCloseable {
     val where: String
     /** Loads the model. Slow, and must return quickly once [close] is called. */
     fun prepare() {}
-    fun run(ask: SummaryGate.Ask, p: Prefs): String
+    fun run(text: String, b: Brief, p: Prefs): String
     /** A single question without examples, used to translate sentences on demand. */
     fun plain(prompt: String, p: Prefs): String
 }
@@ -61,7 +61,7 @@ class Gemma(c: Context, path: String) : AutoCloseable {
                 initialMessages = Prompt.examples(b).flatMap { (u, a) -> listOf(Message.user(u), Message.model(a)) },
                 samplerConfig = greedy,
                 prefillPrefaceOnInit = true,
-                maxOutputToken = b.detail.maxTokens,
+                maxOutputToken = b.maxTokens,
             )).also { base = it; baseKey = key }
         }
         return from.clone().use { it.sendMessage(text).toString() }.also { trying.delete() }
@@ -80,11 +80,11 @@ class GeminiSummarizer : Summarizer {
 
     private fun part(t: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", t)))
 
-    override fun run(ask: SummaryGate.Ask, p: Prefs): String {
+    override fun run(text: String, b: Brief, p: Prefs): String {
         val contents = JSONArray()
-        Prompt.examples(p.brief).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
-        contents.put(part(Prompt.user(ask)).put("role", "user"))
-        return call(JSONObject().put("systemInstruction", part(Prompt.system(p.brief))).put("contents", contents), p)
+        Prompt.examples(b).forEach { (u, a) -> contents.put(part(u).put("role", "user")).put(part(a).put("role", "model")) }
+        contents.put(part(text).put("role", "user"))
+        return call(JSONObject().put("systemInstruction", part(Prompt.system(b))).put("contents", contents), p)
             // Refused or empty: asking the same thing again would not help.
             ?: t("Gemini n'a rien voulu dire de ce passage.", "Gemini would not say anything about this passage.")
     }
@@ -121,5 +121,13 @@ class GeminiSummarizer : Summarizer {
         } finally { con.disconnect() }
     }
 
+    override fun close() {}
+}
+
+/** Debug only: stands in for Gemma in the emulator, which cannot run it. */
+class FakeSummarizer : Summarizer {
+    override val where = "essai"
+    override fun run(text: String, b: Brief, p: Prefs): String { Thread.sleep(1200); return text.split(' ').joinToString(" ") { it.reversed() } }
+    override fun plain(prompt: String, p: Prefs) = run(prompt, p.brief, p)
     override fun close() {}
 }

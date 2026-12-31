@@ -37,6 +37,8 @@ object Tutor {
                     put(Lesson(busy = true, lines = lines.toList()))
                 }
                 if (BuildConfig.DEBUG) Log.i(ListenService.TAG, "translated: $lines")
+                // A live sentence that had no translation gets it in the list too.
+                if (card.direct && null !in lines) ListenService.cards.update { l -> l.map { if (it.id == card.id && it.text.isEmpty()) it.copy(text = lines.joinToString(" "), waiting = false) else it } }
                 put(Lesson(lines = lines.toList(), error = if (null in lines) t("Il manque des phrases. Réessaie.", "Some sentences are missing. Try again.") else null, cloud = cloud))
             } catch (e: Throwable) {
                 Log.e(ListenService.TAG, "tutor", e)

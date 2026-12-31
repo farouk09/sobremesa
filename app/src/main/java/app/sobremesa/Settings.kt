@@ -17,11 +17,23 @@ enum class Engine(private val names: () -> Pair<String, String>) {
     val hint get() = names().second
 }
 
+/** How long people get to finish: [pauseSec] of silence, or [maxSec] when nobody ever pauses. */
+enum class Pace(private val names: () -> Pair<String, String>, val pauseSec: Double, val maxSec: Double) {
+    FAST({ t("Rapide", "Fast") to t("Je résume dès 0,8 s de silence, et toutes les 15 secondes si personne ne s'arrête. Une histoire peut être coupée en deux.", "I sum up after 0.8 s of silence, and every 15 seconds if nobody stops. A story may be cut in two.") }, 0.8, 15.0),
+    BALANCED({ t("Équilibré", "Balanced") to t("Je résume après 1,2 s de silence, et au bout de 35 secondes au plus tard.", "I sum up after 1.2 s of silence, and after 35 seconds at the latest.") }, 1.2, 35.0),
+    PATIENT({ "Patient" to t("Je laisse finir les longues histoires : 1,8 s de silence, et 65 secondes au plus tard.", "I let long stories end: 1.8 s of silence, and 65 seconds at the latest.") }, 1.8, 65.0);
+
+    val label get() = names().first
+    val hint get() = names().second
+}
+
 data class Prefs(
     val name: String = "",
     val engine: Engine = Engine.FAST,
     val detail: Detail = Detail.NORMAL,
-    val pauseSec: Float = 1.8f,
+    val pace: Pace = Pace.BALANCED,
+    /** Translate sentence by sentence while people talk, instead of summing up. */
+    val direct: Boolean = false,
     val voice: Boolean = false,
     val showSpanish: Boolean = false,
     val apiKey: String = "",
@@ -46,7 +58,8 @@ object Settings {
             name = sp.getString("name", d.name)!!,
             engine = Engine.entries.find { it.name == sp.getString("engine", "") } ?: d.engine,
             detail = Detail.entries.find { it.name == sp.getString("detail", "") } ?: d.detail,
-            pauseSec = sp.getFloat("pause", d.pauseSec),
+            pace = Pace.entries.find { it.name == sp.getString("pace", "") } ?: d.pace,
+            direct = sp.getBoolean("direct", d.direct),
             voice = sp.getBoolean("voice", d.voice),
             showSpanish = sp.getBoolean("spanish", d.showSpanish),
             apiKey = sp.getString("key", "")!!,
@@ -60,7 +73,7 @@ object Settings {
         val p = f(flow.value)
         flow.value = p
         sp.edit().putString("name", p.name).putString("engine", p.engine.name).putString("detail", p.detail.name)
-            .putFloat("pause", p.pauseSec).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish)
+            .putString("pace", p.pace.name).putBoolean("direct", p.direct).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish)
             .putString("key", p.apiKey).putString("from", p.from.name).putString("to", p.to.name).putBoolean("learn", p.learn).apply()
     }
 }

@@ -74,6 +74,9 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("from")?.let { v -> Settings.update { it.copy(from = Lang.valueOf(v)) } }
         i.getStringExtra("to")?.let { v -> Settings.update { it.copy(to = Lang.valueOf(v)) } }
         i.getStringExtra("learn")?.let { v -> Settings.update { it.copy(learn = v == "on") } }
+        i.getStringExtra("direct")?.let { v -> Settings.update { it.copy(direct = v == "on") } }
+        i.getStringExtra("pace")?.let { v -> Settings.update { it.copy(pace = Pace.valueOf(v)) } }
+        if (i.hasExtra("fake")) ListenService.fake = true
         i.getStringExtra("engine")?.let { v -> Settings.update { it.copy(engine = Engine.valueOf(v)) } }
         when (i.getStringExtra("do")) {
             "download" -> startForegroundService(Intent(this, DownloadService::class.java))
@@ -84,10 +87,10 @@ class MainActivity : ComponentActivity() {
             "translate" -> ListenService.cards.value.lastOrNull()?.let { Tutor.translate(this, it) }
             // Shows a given summary, to try the screens without the models: --es sum, --es said, --es lines "one|two".
             "card" -> Settings.prefs.value.let { p ->
-                val c = Card(System.nanoTime(), System.currentTimeMillis(), i.getStringExtra("sum").orEmpty(), i.hasExtra("called"), i.getStringExtra("said").orEmpty(), p.from, p.to)
+                val c = Card(System.nanoTime(), System.currentTimeMillis(), i.getStringExtra("sum").orEmpty(), i.hasExtra("called"), i.getStringExtra("said").orEmpty(), p.from, p.to, direct = p.direct)
                 ListenService.cards.update { it + c }
                 i.getStringExtra("lines")?.let { l -> Tutor.lessons.update { it + (c.id to Lesson(lines = l.split('|'))) } }
-                if (p.learn) ListenService.addWords(c.id)
+                if (p.learn && !p.direct) ListenService.addWords(c.id)
             }
         }
     }
@@ -180,32 +183,35 @@ private fun TableScreen(prefs: Prefs, start: () -> Unit, openSettings: () -> Uni
     val scope = rememberCoroutineScope()
     var following by remember { mutableStateOf(true) }
     val newest = cards.lastOrNull()?.id
-    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) -> if (!moving) following = !more } }
-    LaunchedEffect(newest, cards.lastOrNull()?.words?.size) { if (newest != null && following) { list.scrollToItem(cards.size - 1, 100_000); following = true } }
+    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { moving -> if (!moving) following = !list.canScrollForward } }
+    val saying = live.saying
+    LaunchedEffect(cards, saying, live.phase) { if ((newest != null || saying.isNotEmpty()) && following) { list.scrollToItem(cards.size - if (saying.isEmpty()) 1 else 0, 100_000); following = true } }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
             Title("Sobremesa") {
                 TextButton(openNotes) { Text(t("Carnet", "Notebook")) }
                 TextButton(openSettings) { Text(t("Réglages", "Settings")) }
             }
+            Modes(prefs)
             Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(prefs.voice, { Settings.update { it.copy(voice = !it.voice) } }, { Text(if (prefs.voice) t("Voix activée", "Voice on") else t("Voix coupée", "Voice off")) })
-                if (prefs.hasWords) FilterChip(prefs.learn, {
+                if (prefs.hasWords && !prefs.direct) FilterChip(prefs.learn, {
                     Settings.update { it.copy(learn = !it.learn) }
-                    if (Settings.prefs.value.learn) cards.takeLast(1).forEach { ListenService.addWords(it.id) }
+                    if (Settings.prefs.value.learn) cards.lastOrNull { !it.direct }?.let { ListenService.addWords(it.id) }
                 }, { Text(t("J'apprends", "Learn")) })
             }
-            if (cards.isEmpty()) Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.BottomStart) {
+            if (cards.isEmpty() && saying.isEmpty()) Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.BottomStart) {
                 Text(when (live.phase) {
-                    Phase.ON -> t("Laisse-les parler. Je résume à la première vraie pause.", "Let them talk. I sum up at the first real pause.")
+                    Phase.ON -> if (prefs.direct) t("Laisse-les parler. Je traduis chaque phrase.", "Let them talk. I translate every sentence.") else t("Laisse-les parler. Je résume à la première vraie pause.", "Let them talk. I sum up at the first real pause.")
                     Phase.LOADING, Phase.STOPPING -> t("Je mets la table.", "Setting the table.")
                     Phase.OFF -> t("Pose le téléphone au milieu de la table.", "Put the phone in the middle of the table.")
                 }, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
             } else Box(Modifier.fillMaxSize()) {
               LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.Bottom)) {
-                items(cards, key = { it.id }) { CardRow(it, it === cards.last(), prefs, { word = it }) { openCard(it) } }
+                items(cards, key = { it.id }) { if (it.direct) LineRow(it, it === cards.last()) { openCard(it) } else CardRow(it, it === cards.last(), prefs, { word = it }) { openCard(it) } }
+                if (saying.isNotEmpty()) item(key = "saying") { Text(saying.trimEnd('.', '…') + "…", color = Tone.Sky, fontSize = 18.sp, lineHeight = 25.sp) }
               }
-              if (!following) Button({ scope.launch { list.animateScrollToItem(cards.size - 1); following = true } }, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Text(t("Voir le dernier résumé", "See the latest summary")) }
+              if (!following) Button({ scope.launch { list.animateScrollToItem(maxOf(0, cards.size - if (saying.isEmpty()) 1 else 0)); following = true } }, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { Text(if (prefs.direct) t("Revenir au direct", "Back to live") else t("Voir le dernier résumé", "See the latest summary")) }
             }
         }
         Bottom(live, prefs, start) { ListenService.stop(c) }
@@ -230,6 +236,33 @@ private fun CardRow(card: Card, latest: Boolean, prefs: Prefs, openWord: (String
     }
 }
 
+/** Sum up at the pauses, or translate every sentence as it comes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Modes(prefs: Prefs) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+    listOf(t("Résumé", "Summary") to false, t("Direct", "Live") to true).forEachIndexed { i, (label, direct) ->
+        SegmentedButton(prefs.direct == direct, { Settings.update { it.copy(direct = direct) } }, SegmentedButtonDefaults.itemShape(i, 2), icon = {},
+            colors = SegmentedButtonDefaults.colors(activeContainerColor = Tone.Porcelain, activeContentColor = Tone.Noche, inactiveContainerColor = Tone.Azul, inactiveContentColor = Tone.Porcelain)) {
+            Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Live mode: what they said, and what it means as soon as it is known. */
+@Composable
+private fun LineRow(card: Card, latest: Boolean, open: () -> Unit) {
+    val box = if (card.forYou) Modifier.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 4.dp)).background(Tone.Lemon) else Modifier
+    val ink = if (card.forYou) Tone.Noche else Tone.Porcelain
+    Column(Modifier.fillMaxWidth().then(box).clickable(onClickLabel = t("Voir la phrase et ses mots", "See the sentence and its words"), onClick = open).then(if (card.forYou) Modifier.padding(16.dp) else Modifier)) {
+        Text(card.original, color = if (card.forYou) Tone.Noche.copy(alpha = .75f) else Tone.Sky, fontSize = 16.sp, lineHeight = 22.sp)
+        when {
+            card.text.isNotEmpty() -> Text(card.text, color = ink, fontSize = if (latest) 26.sp else 22.sp, lineHeight = if (latest) 33.sp else 29.sp, fontWeight = FontWeight.Medium)
+            card.waiting -> Text("…", color = ink, fontSize = 26.sp, lineHeight = 33.sp)
+            else -> Text(t("Pas traduit. Touche pour réessayer.", "Not translated. Tap to try again."), color = if (card.forYou) Tone.Noche else Tone.Tomato, fontSize = 16.sp, lineHeight = 22.sp)
+        }
+    }
+}
+
 @Composable
 private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit) {
     val on = live.phase == Phase.ON
@@ -239,16 +272,16 @@ private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit
         if (live.phase == Phase.OFF) Plate(0f, 0f, false, 200.dp, label = t("Écouter", "Listen"), onClick = start)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Side(if (live.phase == Phase.STOPPING) t("Quitter", "Quit") else t("Arrêter", "Stop"), true, stop)
-            Plate(if (live.thinking) 1f else live.words / 80f, live.level, live.thinking || !on, 150.dp)
-            Side(t("Résumer là", "Sum up now"), on && live.words > 0 && !live.thinking) { ListenService.summariseNow = true }
+            Plate(if (live.thinking) 1f else if (prefs.direct) 0f else live.words / 80f, live.level, live.thinking || !on, 150.dp)
+            if (prefs.direct) Spacer(Modifier.width(98.dp)) else Side(t("Résumer là", "Sum up now"), on && live.words > 0 && !live.thinking) { ListenService.summariseNow = true }
         }
         Text(when {
             live.phase == Phase.OFF -> if (prefs.voice) t("Branche tes écouteurs pour entendre la voix", "Plug in your earphones to hear the voice") else t("Touche l'assiette pour commencer", "Tap the plate to start")
-            live.phase == Phase.STOPPING -> t("Je termine le dernier résumé", "Finishing the last summary")
+            live.phase == Phase.STOPPING -> if (prefs.direct) t("Je termine", "Finishing") else t("Je termine le dernier résumé", "Finishing the last summary")
             !on -> live.loading
             live.notice.isNotEmpty() -> live.notice
             live.thinking -> t("Je résume", "Summing up")
-            live.words > 0 -> t("Je les laisse finir", "Letting them finish")
+            live.words > 0 && !prefs.direct -> t("Je les laisse finir", "Letting them finish")
             live.talking -> t("Ça parle", "They are talking")
             else -> t("J'écoute", "Listening")
         }, Modifier.background(Tone.Noche.copy(alpha = .7f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 17.sp, fontWeight = FontWeight.Medium)
@@ -279,9 +312,11 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Detail.entries.forEach { d -> FilterChip(p.detail == d, { Settings.update { it.copy(detail = d) } }, { Text(d.label) }) }
             }
-            Head(t("Silence avant de résumer : ", "Silence before summing up: ") + "${"%.1f".format(p.pauseSec)} s")
-            Slider(p.pauseSec, { v -> Settings.update { it.copy(pauseSec = v) } }, valueRange = 0.8f..5f)
-            Text(t("Plus c'est long, plus je laisse les gens finir. S'ils ne s'arrêtent jamais, je résume quand même au bout de ${(65 * (p.pauseSec / 1.8f).coerceIn(.6f, 2.5f)).toInt()} secondes au plus tard.", "The longer it is, the more I let people finish. If they never stop, I still sum up after ${(65 * (p.pauseSec / 1.8f).coerceIn(.6f, 2.5f)).toInt()} seconds at the latest."), color = Tone.Sky, fontSize = 14.sp)
+            Head(t("Rythme des résumés", "Pace of the summaries"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pace.entries.forEach { r -> FilterChip(p.pace == r, { Settings.update { it.copy(pace = r) } }, { Text(r.label) }) }
+            }
+            Text(p.pace.hint, color = Tone.Sky, fontSize = 14.sp)
             Head(t("Moteur de résumé", "Summary engine"))
             val c = LocalContext.current
             val roomy = remember { Models.fitsPrecise(c) }

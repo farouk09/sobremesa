@@ -69,8 +69,9 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
     val lessons by Tutor.lessons.collectAsState()
     val live by ListenService.live.collectAsState()
     val prefs by Settings.prefs.collectAsState()
-    val lesson = lessons[card.id] ?: Lesson()
     val said = remember(card.id) { Prompt.sentences(card.original) }
+    // In live mode the sentence is already translated.
+    val lesson = lessons[card.id] ?: if (card.direct && said.size == 1 && card.text.isNotEmpty()) Lesson(lines = listOf(card.text), cloud = prefs.engine == Engine.CLOUD) else Lesson()
     val words = card.from == Lang.ES && card.to == Lang.FR
     var word by remember { mutableStateOf<String?>(null) }
     val speaker = rememberSpeaker()
@@ -81,8 +82,8 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
             Top(t("Ce qu'ils ont dit", "What they said"), close)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 item {
-                    Text(card.text, color = Tone.Sky, fontSize = 18.sp, lineHeight = 25.sp)
-                    if (words) { Spacer(Modifier.height(10.dp)); Text("Touche un mot pour voir son sens et sa conjugaison.", color = Tone.Lemon, fontSize = 15.sp) }
+                    if (card.text.isNotEmpty() && lesson.lines.singleOrNull() != card.text) { Text(card.text, color = Tone.Sky, fontSize = 18.sp, lineHeight = 25.sp); Spacer(Modifier.height(10.dp)) }
+                    if (words) { Text("Touche un mot pour voir son sens et sa conjugaison.", color = Tone.Lemon, fontSize = 15.sp) }
                     if (muted) { Spacer(Modifier.height(6.dp)); Text(t("Pour écouter une phrase pendant que je suis à table, branche tes écouteurs.", "To play a sentence while I am listening, plug in your earphones."), color = Tone.Tomato, fontSize = 15.sp) }
                 }
                 itemsIndexed(said) { i, s ->

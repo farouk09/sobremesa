@@ -15,7 +15,9 @@ sealed interface Verdict {
 }
 
 /** Everything that changes the instructions given to the model. */
-data class Brief(val name: String, val detail: Detail, val from: Lang, val to: Lang)
+data class Brief(val name: String, val detail: Detail, val from: Lang, val to: Lang, val direct: Boolean = false) {
+    val maxTokens get() = if (direct) 220 else detail.maxTokens
+}
 
 object Prompt {
     /** Without a first name the prompt still needs a word for the listener. */
@@ -23,7 +25,11 @@ object Prompt {
 
     private fun rule(d: Detail, to: Lang) = d.rule.replace("en français correct", "en ${to.prompt} correct")
 
+    /** Live mode. The answers of the examples are the same table talk, already written in every language. */
+    private fun live(b: Brief) = "Tu traduis en ${b.to.prompt}, au fur et à mesure, une conversation à table en ${b.from.prompt}. Tu reçois une transcription automatique : un mot peut être mal entendu, choisis alors le sens le plus probable. Traduis tout, au plus près du texte : même personne, même temps, mêmes chiffres et mêmes heures. Les expressions toutes faites deviennent des expressions naturelles. Une phrase coupée reste coupée. Écris seulement la traduction en ${b.to.prompt}, sans commentaire."
+
     fun system(b: Brief): String {
+        if (b.direct) return live(b)
         val name = who(b.name)
         val away = if (b.from == Lang.ES) " en Espagne" else ""
         val quotes = if (b.to == Lang.FR) "écris « quelqu'un », « il », « elle » ou « on »" else "écris « quelqu'un », « il » ou « elle » en ${b.to.prompt}"
@@ -42,6 +48,7 @@ Si une histoire vient de commencer et que la fin manque, écris seulement ATTEND
     private val ME = mapOf(Lang.ES to "yo", Lang.EN to "I", Lang.FR to "je", Lang.DE to "ich", Lang.IT to "io", Lang.PT to "eu", Lang.NL to "ik")
 
     fun examples(b: Brief): List<Pair<String, String>> {
+        if (b.direct) return listOf(0, 3, 1, 5).map { b.from.heard[it] to b.to.heard[it] }
         val h = b.from.heard; val t = b.to.told
         val short = b.detail == Detail.SHORT
         val call = b.name.trim().takeIf { it.isNotEmpty() }?.plus(",") ?: b.from.friend
