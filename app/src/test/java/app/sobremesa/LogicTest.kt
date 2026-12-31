@@ -83,6 +83,7 @@ class LogicTest {
         assertEquals("nothing follows yet", 0, Direct.settled(a, a, 4.0))
         assertEquals(7, Direct.settled(a, b, 5.0))
         assertEquals("first reading", 0, Direct.settled(emptyList(), b, 5.0))
+        assertEquals("too old to change", 4, Direct.settled(said("Tiene para"), said("¿Quién paga la cuenta? Pues él dice que la tengo que pagar"), 5.0))
         assertEquals("still changing", 0, Direct.settled(said("Salimos a las once"), said("Salimos a las diez y media. Hay que llevar"), 5.0))
     }
 

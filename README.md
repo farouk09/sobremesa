@@ -47,9 +47,9 @@ You need Android 13, about **8 GB of memory** and 5 GB of free space.
 3. In the app, download the models once, on Wi-Fi: 3.2 GB.
 4. Put the phone in the middle of the table and tap the plate.
 
-| Phone tried | Memory | Summary after a pause |
-|---|---|---|
-| Galaxy S23 Ultra (Android 17) | 8 GB | 2 to 5 seconds |
+| Phone tried | Memory | Summary after a pause | Live, once a sentence is recognised |
+|---|---|---|---|
+| Galaxy S23 Ultra (Android 17) | 8 GB | 2 to 5 seconds | first words after 1.5 seconds, the rest within 4 |
 
 Tried another one? [Tell us how it went](https://github.com/farouk09/sobremesa/issues/new), it is the most useful thing you can do.
 

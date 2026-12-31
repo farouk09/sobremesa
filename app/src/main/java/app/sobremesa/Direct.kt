@@ -13,6 +13,7 @@ object Direct {
     /** Below this, the recogniser guesses, sometimes in another language. */
     const val MIN_SECONDS = 1.5
     private const val STEP = 0.7
+    private const val OLD = 3.0
     private const val LONG = 9.0
     private const val TOO_LONG = 13.0
 
@@ -35,13 +36,13 @@ object Direct {
 
     /**
      * How many words at the start of [now] are settled: a whole sentence, read twice the same way, with at least
-     * two more words after it. When nobody ever ends a sentence, a comma is enough, then anything read twice.
+     * two more words after it. What was said [OLD] seconds ago will not be heard any better. When nobody ever ends a sentence, a comma is enough, then anything read twice.
      */
     fun settled(before: List<Said>, now: List<Said>, seconds: Double, from: Lang = Lang.ES): Int {
         var same = 0
         while (same < minOf(before.size, now.size) && alike(before[same].text, now[same].text)) same++
         val most = minOf(same, now.size - 2)
-        for (i in most downTo 1) if (ends(now[i - 1].text, from)) return i
+        for (i in now.size - 2 downTo 1) if ((i <= most || now[i].start <= seconds - OLD) && ends(now[i - 1].text, from)) return i
         if (seconds >= LONG) for (i in most downTo 4) if (now[i - 1].text.last() in ",;:") return i
         return if (seconds >= TOO_LONG && most >= 6) most else 0
     }
