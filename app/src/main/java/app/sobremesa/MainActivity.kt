@@ -323,7 +323,7 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(t("Distinguer les voix", "Tell the voices apart", "Distinguir las voces"), fontWeight = FontWeight.Medium)
-                    Text(t("Le résumé sait mieux qui a fait quoi, et Direct met une lettre devant chaque voix. Consomme un tiers de crédit AssemblyAI en plus. Change à la prochaine écoute.", "Summaries know better who did what, and Live puts a letter in front of each voice. Uses a third more AssemblyAI credit. Changes the next time it listens.", "El resumen sabe mejor quién hizo qué, y Directo pone una letra delante de cada voz. Gasta un tercio más de crédito de AssemblyAI. Cambia la próxima vez que escuche."), color = Tone.Sky, fontSize = 14.sp)
+                    Text(t("Direct met une lettre devant chaque voix, et le résumé s'en sert pour suivre qui parle. Consomme un tiers de crédit AssemblyAI en plus. Change à la prochaine écoute.", "Live puts a letter in front of each voice, and summaries use it to follow who is talking. Uses a third more AssemblyAI credit. Changes the next time it listens.", "Directo pone una letra delante de cada voz, y el resumen la usa para seguir quién habla. Gasta un tercio más de crédito de AssemblyAI. Cambia la próxima vez que escuche."), color = Tone.Sky, fontSize = 14.sp)
                 }
                 Switch(p.voices, { v -> Settings.update { it.copy(voices = v) } })
             }

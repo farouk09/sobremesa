@@ -25,7 +25,7 @@ La *sobremesa*, en espagnol, c'est le temps passé à parler à table après le 
 - **Elle suit la table.** Un résumé toutes les 15 secondes au plus tard, même si personne ne s'arrête, et plus tôt à la première pause. Elle écoute toujours pendant qu'elle écrit, et se souvient de son dernier résumé.
 - **Elle résume, elle ne traduit pas mot à mot :** l'essentiel, les dates, les prix, la chute.
 - **Ou elle traduit en direct.** En mode *Direct*, tu lis chaque phrase et sa traduction pendant qu'ils parlent.
-- **Elle distingue les voix.** Chacune reçoit une lettre, et le résumé sait mieux qui a fait quoi. Tu peux le désactiver.
+- **Elle distingue les voix.** *Direct* met une lettre devant chacune, et le résumé s'en sert pour suivre qui parle. Tu peux le désactiver.
 - **Elle te prévient quand on te parle.** Donne-lui ton prénom : le résumé arrive plus vite, sur fond jaune.
 - **Elle chuchote** les résumés dans tes écouteurs.
 - **Elle t'apprend la langue.** Touche un résumé pour voir chaque phrase, sa traduction et sa prononciation. En espagnol, touche un mot pour son sens et sa conjugaison. Garde ce qui te plaît dans un carnet à réviser.

@@ -29,7 +29,7 @@ Translation apps give you every word, one after the other. At a table, that mean
 | **Keeps up with the table** | A summary every 15 seconds at the latest, even if nobody stops talking, and sooner at a pause. It never stops listening while it writes, and it remembers its last summary, so the story goes on. |
 | **Sums up, doesn't translate** | One or two sentences: the point, the dates, the prices, the punchline. "Pass the salt" is left out. |
 | **Or translates live** | Switch to *Live* and read every sentence with its translation, while they are still talking. |
-| **Tells voices apart** | Each voice gets a letter, so a summary knows better who did what. It can be switched off. |
+| **Tells voices apart** | *Live* puts a letter in front of each voice, and the summaries use it to follow who is talking. It can be switched off. |
 | **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
 | **Whispers** | With earphones in, it reads the summaries to you. |
 | **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
