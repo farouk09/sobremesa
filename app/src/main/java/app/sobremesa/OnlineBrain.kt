@@ -34,7 +34,8 @@ class OnlineBrain(private val address: (Host) -> String = { it.url }) : AutoClos
     /** Time before the first word of the last answer, in milliseconds. */
     @Volatile var first = 0L
         private set
-    private val resting = mutableMapOf<Host, Long>()
+    private class Rest(val until: Long, val why: IOException, val key: String)
+    private val resting = mutableMapOf<Host, Rest>()
 
     private fun msg(role: String, text: String) = JSONObject().put("role", role).put("content", text)
 
@@ -52,33 +53,44 @@ class OnlineBrain(private val address: (Host) -> String = { it.url }) : AutoClos
     fun plain(prompt: String, p: Prefs) = ask(JSONArray().put(msg("user", prompt)), p, 1_000, null)
         .ifBlank { throw IOException(t("$where n'a rien répondu", "$where did not answer", "$where no ha respondido")) }
 
-    /** The chosen service first. When it is tired or down, the others whose key is known take over at once. */
+    /** The chosen service first. When it is tired, down or refuses its key, the others whose key is known take over at once. */
     private fun ask(talk: JSONArray, p: Prefs, max: Int, onPart: ((String) -> Unit)?): String {
-        val hosts = (listOf(p.host) + Host.entries).distinct().filter(p::has)
+        val hosts = p.hosts
         if (hosts.isEmpty()) throw SettingsError(t("Il manque ta clé ${p.host.label} dans les réglages.", "Your ${p.host.label} key is missing in the settings.", "Falta tu clave de ${p.host.label} en los ajustes."))
-        var problem: IOException? = null
+        val problems = mutableListOf<IOException>()
+        var silent = false
         for (h in hosts) {
             if (closed) throw InterruptedException()
+            val key = p.keys.getValue(h)
             val now = System.nanoTime() / 1_000_000_000
-            val until = resting[h] ?: 0
-            if (until > now) { if (problem == null) problem = LimitError(limit(h), until - now); continue }
-            try { return call(h, p.keys.getValue(h), p.account, talk, max, onPart).also { last = h } } catch (e: IOException) {
+            val rest = resting[h]?.takeIf { it.until > now && it.key == key + p.account }
+            if (rest != null) { problems += if (rest.why is LimitError) LimitError(rest.why.message!!, rest.until - now) else rest.why; continue }
+            try {
+                val text = call(h, key, p.account, talk, max, hosts.size > 1, onPart)
+                last = h
+                if (text.isNotBlank()) return text
+                silent = true // Nothing at all is not « RIEN »: somebody else may have an answer.
+            } catch (e: IOException) {
                 if (closed) throw InterruptedException()
-                if (e is LimitError) resting[h] = now + e.seconds
-                if (problem == null) problem = e
+                problems += e
+                // Alone, it is asked again soon; otherwise the next summaries do not wait for it.
+                val pause = when { e is LimitError -> e.seconds; e is SettingsError -> 86_400; hosts.size > 1 -> 45; else -> 0 }
+                if (pause > 0) resting[h] = Rest(now + pause, e, key + p.account)
             }
         }
-        throw problem!!
+        if (silent) return ""
+        // A refused key only matters when nobody else can answer.
+        throw problems.filterNot { it is SettingsError }.let { l -> l.filterIsInstance<LimitError>().minByOrNull { it.seconds }.takeIf { l.all { it is LimitError } } ?: l.firstOrNull { it !is LimitError } } ?: problems.first()
     }
 
     private fun limit(h: Host) = t("Limite gratuite de ${h.label} atteinte pour le moment.", "Free ${h.label} limit reached for now.", "Límite gratuito de ${h.label} alcanzado por ahora.")
 
-    private fun call(h: Host, key: String, account: String, talk: JSONArray, max: Int, onPart: ((String) -> Unit)?): String {
+    private fun call(h: Host, key: String, account: String, talk: JSONArray, max: Int, hurry: Boolean, onPart: ((String) -> Unit)?): String {
         val body = JSONObject().put("model", h.model).put("messages", talk).put("stream", true).put("temperature", .2).put("max_completion_tokens", max)
         h.extra.forEach { (k, v) -> body.put(k, v) }
         val t0 = System.nanoTime()
         var heard = false
-        val c = Net.client.newCall(Request.Builder().url(address(h).replace("{account}", account)).header("Authorization", "Bearer ${Net.key(key)}")
+        val c = (if (hurry) Net.hurried else Net.client).newCall(Request.Builder().url(address(h).replace("{account}", account)).header("Authorization", "Bearer ${Net.key(key)}")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build())
         running = c
         if (closed) throw InterruptedException()

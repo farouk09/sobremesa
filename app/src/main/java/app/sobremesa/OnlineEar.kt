@@ -18,13 +18,15 @@ object Net {
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
     }
+    /** When somebody else can answer, a service that stays silent is not waited for. */
+    val hurried: OkHttpClient by lazy { client.newBuilder().readTimeout(5, TimeUnit.SECONDS).build() }
     /** What a key may contain; anything else would be refused, or worse, shown in an error. */
     fun key(s: String) = s.filter { it in '!'..'~' }
 }
 
 /**
  * Sends the sound to AssemblyAI without ever stopping, and receives the text while people talk.
- * After a cut it connects again by itself, and sends the last seconds it kept meanwhile.
+ * After a cut it connects again by itself, and sends again what had not been understood yet.
  */
 class OnlineEar(
     private val key: String, private val from: Lang, private val name: String,
@@ -41,7 +43,7 @@ class OnlineEar(
     private enum class State { IDLE, CONNECTING, READY, CLOSING, DEAD }
 
     private val clock = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "online-ear").apply { isDaemon = true } }
-    private val client = Net.client.newBuilder().readTimeout(0, TimeUnit.SECONDS).pingInterval(8, TimeUnit.SECONDS).build()
+    private val client = Net.client.newBuilder().pingInterval(8, TimeUnit.SECONDS).build()
     private var state = State.IDLE
     private var socket: WebSocket? = null
     private var session = 0
@@ -49,7 +51,12 @@ class OnlineEar(
     private val frame = ByteArray(FRAME)
     private var filled = 0
     private val kept = ArrayDeque<ByteArray>()
-    private var open: Pair<Int, String>? = null
+    /** Sent, but not yet answered with words: [first] is the number of the first of these frames in this session. */
+    private val sent = ArrayDeque<ByteArray>()
+    private var first = 0
+    /** The sentence being said, for each session: an old one may still be ending while the next has begun. */
+    private val open = mutableMapOf<Int, Pair<Int, String>>()
+    private var leaving = 0
     private val ended = CountDownLatch(1)
 
     private fun request(): Request {
@@ -79,41 +86,59 @@ class OnlineEar(
     private fun drain() {
         val s = socket ?: return
         if (state != State.READY) return
-        while (kept.isNotEmpty() && s.queueSize() < 64_000) if (!s.send(kept.removeFirst().toByteString())) return
+        while (kept.isNotEmpty() && s.queueSize() < 64_000) {
+            val f = kept.removeFirst()
+            if (!s.send(f.toByteString())) { kept.addFirst(f); return }
+            sent += f
+            while (sent.size > AGAIN) { sent.removeFirst(); first++ }
+        }
     }
 
     private fun connect() {
         state = State.CONNECTING
         val mine = ++session
+        sent.clear(); first = 0
         val req = try { request() } catch (e: IllegalArgumentException) { state = State.DEAD; return hear.trouble(refused, true) }
         socket = client.newWebSocket(req, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) = message(mine, JSONObject(text))
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); lost(mine, code, reason) }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(mine, response?.code ?: 0, t.message.orEmpty())
         })
+        later(12_000) { if (mine == session && state == State.CONNECTING) socket?.cancel() }
+    }
+
+    private fun later(ms: Long, what: () -> Unit) { runCatching { clock.schedule({ synchronized(this) { what() } }, ms, TimeUnit.MILLISECONDS) } }
+
+    /** Everything up to the last word is understood; the rest would have to be said again after a cut. */
+    private fun understood(m: JSONObject) {
+        val words = m.optJSONArray("words")
+        val end = words?.optJSONObject(words.length() - 1)?.optInt("end", -1) ?: -1
+        if (end < 0) { first += sent.size; sent.clear(); return }
+        while (sent.isNotEmpty() && (first + 1) * FRAME_MS <= end) { sent.removeFirst(); first++ }
     }
 
     private fun message(mine: Int, m: JSONObject) {
         // The listener is called without the lock: it may take its own.
         val say: (() -> Unit)? = synchronized(this) {
-            if (mine != session) return
+            if (mine != session && mine != leaving) return
             when (m.optString("type")) {
                 "Begin" -> {
                     log("ear ready: ${m.optJSONObject("configuration")}")
                     val again = failures > 0
                     failures = 0
-                    if (state == State.CONNECTING) state = State.READY
+                    if (mine == session && state == State.CONNECTING) state = State.READY
                     drain()
                     if (again) ({ hear.trouble(null, false) }) else null
                 }
                 "Turn" -> {
                     val id = mine * 100_000 + m.optInt("turn_order")
                     val text = m.optString("transcript").trim()
-                    if (m.optBoolean("end_of_turn")) { open = null; ({ hear.final(id, text) }) }
-                    else if (text.isNotEmpty()) { open = id to text; ({ hear.partial(id, text) }) } else null
+                    if (mine == session && text.isNotEmpty()) understood(m)
+                    if (m.optBoolean("end_of_turn")) { open.remove(mine); ({ hear.final(id, text) }) }
+                    else if (text.isNotEmpty()) { open[mine] = id to text; ({ hear.partial(id, text) }) } else null
                 }
                 "Error" -> { problem = m.optString("error"); null }
-                "Termination" -> { ended.countDown(); null }
+                "Termination" -> { if (mine == session) ended.countDown(); null }
                 else -> null
             }
         }
@@ -126,13 +151,15 @@ class OnlineEar(
     private fun lost(mine: Int, code: Int, reason: String) {
         val calls = mutableListOf<() -> Unit>()
         synchronized(this) {
+            if (mine == leaving) { leaving = 0; return@synchronized open.remove(mine)?.let { (id, text) -> calls += { hear.final(id, text) } } }
             if (mine != session) return
             session++ // Anything more from this connection is ignored.
             val why = problem.ifEmpty { reason }; problem = ""
             log("ear lost: $code $why")
             socket = null
             // What was being said would be lost: keep it as it is.
-            open?.let { (id, text) -> calls += { hear.final(id, text) } }; open = null
+            open.remove(mine)?.let { (id, text) -> calls += { hear.final(id, text) } }
+            sent.reversed().forEach { kept.addFirst(it) }; sent.clear()
             if (state == State.CLOSING || state == State.DEAD) { ended.countDown() }
             else {
                 val broke = "nsufficient funds" in why
@@ -144,7 +171,8 @@ class OnlineEar(
                     state = State.CONNECTING
                     val wait = if (code == 1008) 20_000L else minOf(8_000L, 400L shl minOf(failures, 5))
                     if (++failures > 1) calls += { hear.trouble(t("Pas de connexion. Je réessaie.", "No connection. Trying again.", "Sin conexión. Lo intento otra vez."), false) }
-                    clock.schedule({ synchronized(this) { if (state == State.CONNECTING) connect() } }, wait, TimeUnit.MILLISECONDS)
+                    val at = session
+                    later(wait) { if (at == session && state == State.CONNECTING) connect() }
                 }
             }
         }
@@ -154,16 +182,14 @@ class OnlineEar(
     /** Ends the sentence being said at once. */
     @Synchronized fun cut() { if (state == State.READY) socket?.send("""{"type":"ForceEndpoint"}""") }
 
-    /** Another app took the microphone: an open session would be paid for nothing. */
-    fun pause() {
-        val said = synchronized(this) {
-            if (state != State.READY && state != State.CONNECTING) return
-            session++
-            socket?.let { it.send(END); it.close(1000, null) }
-            socket = null; state = State.IDLE; filled = 0; kept.clear()
-            open.also { open = null }
-        }
-        said?.let { hear.final(it.first, it.second) }
+    /** Another app took the microphone: an open session would be paid for nothing. The last sentence still arrives. */
+    @Synchronized fun pause() {
+        if (state != State.READY && state != State.CONNECTING) return
+        if (state == State.READY) drain()
+        val s = socket
+        if (state == State.READY && s != null) { leaving = session; s.send(END); later(4_000) { s.cancel() } } else s?.cancel()
+        session++
+        socket = null; state = State.IDLE; filled = 0; kept.clear(); sent.clear()
     }
 
     /** Waits a little for the end of the last sentence. */
@@ -174,9 +200,10 @@ class OnlineEar(
             state = State.CLOSING
             socket.takeIf { was == State.READY }?.also { it.send(END) }
         }
-        if (s != null) ended.await(3, TimeUnit.SECONDS)
-        synchronized(this) { state = State.DEAD; session++; socket?.let { if (!it.close(1000, null)) it.cancel() }; socket = null }
-        open?.let { hear.final(it.first, it.second) }; open = null
+        val polite = s != null && ended.await(3, TimeUnit.SECONDS)
+        synchronized(this) { state = State.DEAD; session++; socket?.let { if (!polite || !it.close(1000, null)) it.cancel() }; socket = null }
+        val rest = synchronized(this) { open.values.toList().also { open.clear() } }
+        rest.forEach { hear.final(it.first, it.second) }
         clock.shutdownNow()
     }
 
@@ -186,6 +213,8 @@ class OnlineEar(
         const val MODEL = "assemblyai-stt-3-7-realtime"
         private const val END = """{"type":"Terminate"}"""
         private const val FRAME = 3_072 // 96 ms; the server accepts 20 to 1,000.
-        private const val KEEP = 104 // Ten seconds.
+        private const val FRAME_MS = 96
+        private const val KEEP = 156 // Fifteen seconds.
+        private const val AGAIN = 62 // Six seconds: catching up takes four times longer than what is sent again.
     }
 }

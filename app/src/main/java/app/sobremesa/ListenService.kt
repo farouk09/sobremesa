@@ -129,8 +129,9 @@ class ListenService : Service() {
                 debug("final: $text")
                 val p = Settings.prefs.value
                 val n = synchronized(flow) {
-                    val fresh = flow.final(turn, if (p.direct) "" else text, now(), Words.mentions(text, p.name))
-                    if (fresh && p.direct) line(text)
+                    val before = if (p.direct) flow.over() else null // Said before the change of mode: shown first.
+                    val fresh = flow.final(turn, text, now(), Words.mentions(text, p.name))
+                    if (p.direct) { before?.let(::line); flow.over(); line(fresh) }
                     flow.words
                 }
                 live.update { it.copy(words = n, talking = false, heard = text.ifEmpty { it.heard }, saying = "") }
@@ -190,7 +191,7 @@ class ListenService : Service() {
             if (manual) summariseNow = false
             val step = synchronized(flow) {
                 flow.pace = p.pace
-                when { manual -> flow.takeAll(); p.direct -> flow.pollLine(now()); else -> flow.poll(now()) }
+                when { manual -> { if (flow.midSentence) ear.cut(); flow.takeAll() }; p.direct -> flow.pollLine(now()); else -> flow.poll(now()) }
             }
             return when (step) {
                 Flow.Step.Nothing -> null
@@ -203,7 +204,11 @@ class ListenService : Service() {
             var failures = 0
             while (listening) {
                 val text = next()
-                if (text == null && lines.isEmpty()) { Thread.sleep(40); continue }
+                if (text == null && lines.isEmpty()) {
+                    val n = synchronized(flow) { flow.words }
+                    if (n != live.value.words) live.update { it.copy(words = n) }
+                    Thread.sleep(60); continue
+                }
                 live.update { it.copy(thinking = text != null, words = synchronized(flow) { flow.words }) }
                 try {
                     if (text != null) summarise(text) else translate()
@@ -250,13 +255,13 @@ class ListenService : Service() {
             live.update { it.copy(phase = Phase.STOPPING, talking = false) }
             ear.close()
             work.join(20_000)
-            dead?.let { throw SettingsError(it) }
             if (!work.isAlive) try {
                 val end = synchronized(flow) { flow.takeAll() }
                 if (end is Flow.Step.Take) if (Settings.prefs.value.direct) line(end.text) else { live.update { it.copy(thinking = true) }; summarise(end.text) }
                 while (lines.isNotEmpty()) translate()
             } catch (_: InterruptedException) {
-            } catch (t: Throwable) { Log.e(TAG, "last", t); complain(t("Le dernier résumé a échoué : ${t.message}", "The last summary failed: ${t.message}", "El último resumen ha fallado: ${t.message}")) }
+            } catch (t: Throwable) { Log.e(TAG, "last", t); if (dead == null) complain(t("Le dernier résumé a échoué : ${t.message}", "The last summary failed: ${t.message}", "El último resumen ha fallado: ${t.message}")) }
+            dead?.let { throw SettingsError(it) }
         } finally {
             listening = false
             brain = null

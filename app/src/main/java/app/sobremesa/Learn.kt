@@ -101,7 +101,7 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
             }
         }
         if (lesson.lines.count { it != null } < said.size) Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(t("Ces phrases seront envoyées à ${prefs.host.label}.", "These sentences will be sent to ${prefs.host.label}.", "Estas frases se enviarán a ${prefs.host.label}."), color = Tone.Lemon, fontSize = 15.sp, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp))
+            Text(t("Ces phrases seront envoyées à ${(prefs.hosts.firstOrNull() ?: prefs.host).label}.", "These sentences will be sent to ${(prefs.hosts.firstOrNull() ?: prefs.host).label}.", "Estas frases se enviarán a ${(prefs.hosts.firstOrNull() ?: prefs.host).label}."), color = Tone.Lemon, fontSize = 15.sp, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp))
             lesson.error?.let { Text(it, color = Tone.Tomato, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp)) }
             Button({ Tutor.translate(card) }, Modifier.fillMaxWidth().height(60.dp), enabled = !lesson.busy && !card.waiting,
                 colors = ButtonDefaults.buttonColors(disabledContainerColor = Tone.Azul, disabledContentColor = Tone.Porcelain)) {

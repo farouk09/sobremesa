@@ -1,7 +1,7 @@
 # Privacy
 
 - **Sound** leaves the phone for as long as you listen, with your first name if you gave it: it goes to AssemblyAI, on its European servers, which turns it into text. The app never writes it to a file.
-- **The text** then goes to the service that writes the summaries: Cloudflare, Groq or Google Gemini, and to another of them if the first does not answer and you gave its key.
+- **The text**, with your first name again, then goes to the service that writes the summaries: Cloudflare, Groq or Google Gemini, and to another of them if the first does not answer and you gave its key.
 - **A free AssemblyAI account lets AssemblyAI train its models on the sound**, and only a paid account can refuse. Cloudflare says it does not train on what you send. Read the terms of each service before you use it at a table.
 - **Conversations and summaries** stay in memory on the phone and disappear when the app closes.
 - **What is saved on the phone:** your settings (with your first name and your keys), your notebook, and the dictionary words the app already showed you. Android's cloud backup is switched off for this app.

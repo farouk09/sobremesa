@@ -53,10 +53,12 @@ class OnlineTest {
         f.partial(0, words(20), 0.0); f.partial(0, words(25), 9.5)
         assertEquals(Flow.Step.Cut, f.poll(10.0))
         assertEquals(words(25), taken(f.poll(11.3)))
-        assertFalse(f.final(0, words(26), 11.5))
-        assertEquals(0, f.words)
-        assertTrue(f.final(1, words(8), 13.0))
-        assertEquals(8, f.words)
+        // The end of the sentence comes late: only what is new in it counts.
+        f.partial(0, words(25) + " y se", 11.4)
+        assertEquals("y se fue", f.final(0, words(25) + " y se fue", 11.5))
+        assertEquals(3, f.words)
+        f.final(1, words(8), 13.0)
+        assertEquals(11, f.words)
     }
 
     @Test fun smallTalkIsNotWorthARequestButACallIs() {
@@ -65,7 +67,11 @@ class OnlineTest {
         for (s in 1..30) assertEquals(Flow.Step.Nothing, f.poll(s.toDouble()))
         assertEquals(0, f.words)
         f.final(1, "Farouk, ¿quieres pan?", 40.0, called = true)
-        assertEquals("Farouk, ¿quieres pan?", taken(f.poll(40.0)))
+        val call = taken(f.poll(40.0)); assertEquals("Farouk, ¿quieres pan?", call)
+        f.giveBack(call, 41.0) // The network was down: the question is not forgotten.
+        assertEquals(call, taken(f.poll(41.1)))
+        f.final(2, "Nos vamos mañana a las nueve.", 50.0)
+        assertEquals(Flow.Step.Nothing, f.poll(57.0)); assertEquals("Nos vamos mañana a las nueve.", taken(f.poll(58.1)))
     }
 
     @Test fun aFailedPassageIsSentAgainWithTheRest() {
@@ -178,7 +184,7 @@ class OnlineTest {
             OnlineEar("k", Lang.ES, "", url = s.url("/").toString().replaceFirst("http", "ws"), hear = h).use { ear ->
                 ear.send(ShortArray(4096)); until("partial") { h.partials.isNotEmpty() }
                 ear.pause(); until("ended") { sent.any { "Terminate" in it } }
-                assertEquals(listOf("estaba diciendo"), h.finals.toList())
+                until("last words") { h.finals.toList() == listOf("estaba diciendo") }
                 Thread.sleep(600); assertEquals(1, calls.get())
                 ear.send(ShortArray(4096)); until("back") { calls.get() == 2 }
             }
@@ -210,6 +216,8 @@ class OnlineTest {
             val b = OnlineBrain { s.url("/").toString() }
             repeat(2) { assertEquals("Oui.", b.sum("hola", null, p.brief, p) {}) }
             assertEquals(listOf("Bearer a", "Bearer b", "Bearer b"), who.toList())
+            val gemini = p.copy(host = Host.entries[1], keys = mapOf(Host.entries[1] to "b"))
+            assertEquals(listOf(Host.entries[1]), gemini.hosts)
             val alone = p.copy(keys = mapOf(Host.entries[0] to "a"))
             val e = assertThrows(LimitError::class.java) { b.sum("hola", null, p.brief, alone) {} }
             assertTrue(e.seconds in 50..60)
@@ -219,6 +227,36 @@ class OnlineTest {
     @Test fun aRefusedKeyIsSaidClearly() {
         server { _, _ -> MockResponse.Builder().code(401).body("no").build() }.use { s ->
             assertThrows(SettingsError::class.java) { OnlineBrain { s.url("/").toString() }.sum("hola", null, p.brief, p) {} }
+        }
+        // One bad key and one service that is only down: trying again later does help.
+        server { _, r -> MockResponse.Builder().code(if (r.headers["Authorization"] == "Bearer a") 401 else 503).build() }.use { s ->
+            val e = assertThrows(java.io.IOException::class.java) { OnlineBrain { s.url("/").toString() }.sum("hola", null, p.brief, p) {} }
+            assertFalse(e is SettingsError)
+        }
+    }
+
+    @Test fun anEmptyAnswerIsAskedToSomebodyElse() {
+        server { _, r -> if (r.headers["Authorization"] == "Bearer a") sse() else sse("Oui.") }.use { s ->
+            assertEquals("Oui.", OnlineBrain { s.url("/").toString() }.sum("hola", null, p.brief, p) {})
+        }
+    }
+
+    @Test fun whatWasNotUnderstoodIsSentAgainAfterACut() {
+        val frames = CopyOnWriteArrayList<Pair<Int, Byte>>()
+        server { n, _ -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send("""{"type":"Begin"}""") }
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                frames += n to bytes[0]
+                if (n == 0 && frames.size == 10) webSocket.send(JSONObject(turn(0, "hasta aquí", true)).put("words", org.json.JSONArray().put(JSONObject().put("end", 4 * 96))).toString())
+                if (n == 0 && frames.size == 16) webSocket.cancel()
+            }
+        }).build() }.use { s ->
+            val h = Heard()
+            OnlineEar("k", Lang.ES, "", url = s.url("/").toString().replaceFirst("http", "ws"), hear = h).use { ear ->
+                var i = 0; until("again") { ear.send(ShortArray(1536) { i.toShort() }); i++; Thread.sleep(25); frames.any { it.first == 1 } }
+                assertEquals("the first four were understood", 4, frames.first { it.first == 1 }.second.toInt())
+                assertEquals(listOf("hasta aquí"), h.finals.toList())
+            }
         }
     }
 

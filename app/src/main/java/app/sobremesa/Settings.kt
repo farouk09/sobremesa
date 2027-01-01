@@ -52,8 +52,10 @@ data class Prefs(
     val to: Lang = Lang.phone,
     val learn: Boolean = false,
 ) {
+    /** The chosen service first, then those that can take over. */
+    val hosts get() = (listOf(host) + Host.entries).distinct().filter(::has)
     /** Without both keys there is nothing to listen or write with. */
-    val ready get() = earKey.isNotBlank() && Host.entries.any(::has)
+    val ready get() = earKey.isNotBlank() && hosts.isNotEmpty()
     fun has(h: Host) = !keys[h].isNullOrBlank() && (h != Host.CLOUDFLARE || account.isNotBlank())
     /** Never write the keys anywhere by accident. */
     override fun toString() = "Prefs(host=$host, pace=$pace, direct=$direct)"
@@ -80,7 +82,7 @@ object Settings {
             showSpanish = sp.getBoolean("spanish", d.showSpanish),
             earKey = sp.getString("key-ear", "")!!,
             account = sp.getString("account", "")!!,
-            host = Host.entries.find { it.name == sp.getString("host", "") } ?: d.host,
+            host = Host.entries.find { it.name == sp.getString("host", "") } ?: if (sp.getString("key", "").isNullOrEmpty()) d.host else Host.GEMINI,
             // Before 1.3 there was only one key, for Gemini.
             keys = Host.entries.associateWith { sp.getString("key-${it.name}", if (it == Host.GEMINI) sp.getString("key", "") else "")!! }.filterValues { it.isNotEmpty() },
             from = Lang.entries.find { it.name == sp.getString("from", "") } ?: d.from,
@@ -88,13 +90,13 @@ object Settings {
             learn = sp.getBoolean("learn", d.learn),
         )
         // Changing the language of the app later must not change the one people read.
-        if (!sp.contains("to")) update { it }
+        if (!sp.contains("to") || sp.contains("key")) update { it }
     }
 
     fun update(f: (Prefs) -> Prefs) {
         val p = f(flow.value)
         flow.value = p
-        sp.edit().putString("name", p.name).putString("detail", p.detail.name)
+        sp.edit().remove("key").putString("name", p.name).putString("detail", p.detail.name)
             .putString("pace", p.pace.name).putBoolean("direct", p.direct).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish)
             .putString("key-ear", p.earKey).putString("account", p.account).putString("host", p.host.name).apply { Host.entries.forEach { putString("key-${it.name}", p.keys[it].orEmpty()) } }.putString("from", p.from.name).putString("to", p.to.name).putBoolean("learn", p.learn).apply()
     }
