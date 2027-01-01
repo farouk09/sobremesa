@@ -46,6 +46,8 @@ You need Android 13, an Internet connection, and two free keys. Count about 115 
 3. Create a key on [AssemblyAI](https://www.assemblyai.com), which recognises the speech, and one on [Cloudflare](https://dash.cloudflare.com) (*Workers AI > Use REST API*), which writes the summaries. Paste them in the app and tap *Try my keys*.
 4. Put the phone in the middle of the table and tap the plate.
 
+To get new versions without coming back here, add `https://github.com/farouk09/sobremesa` to [Obtainium](https://github.com/ImranR98/Obtainium).
+
 | Phone tried | First words of a summary | Whole summary |
 |---|---|---|
 | Galaxy S23 Ultra, on Wi-Fi in Spain | 0.2 to 0.9 seconds | 0.5 to 2.2 seconds |
