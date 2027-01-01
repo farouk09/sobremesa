@@ -299,7 +299,9 @@ class OnlineTest {
         fun tone(level: Int) = ShortArray(512) { (level * kotlin.math.sin(it * .2)).toInt().toShort() }
         fun peak(a: ShortArray) = a.maxOf { kotlin.math.abs(it.toInt()) }
         val g = Gain(8f)
-        var out = tone(200); repeat(200) { out = tone(200); g.apply(out) }
+        // No burst at the start: in a noisy room, it made the service lose the voices that followed.
+        val start = Gain(8f); repeat(30) { val o = tone(1_500); start.apply(o); assertTrue("${peak(o)}", peak(o) <= 1_600) }
+        var out = tone(200); repeat(2_000) { out = tone(200); g.apply(out) }
         assertTrue("${peak(out)}", peak(out) in 1_400..1_650)
         out = tone(20_000); g.apply(out); assertTrue("${peak(out)}", peak(out) in 20_000..32_767)
         repeat(10) { out = tone(20_000); g.apply(out) }; assertTrue("${peak(out)}", peak(out) in 19_900..20_100)

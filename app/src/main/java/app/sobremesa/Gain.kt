@@ -5,7 +5,8 @@ import kotlin.math.sqrt
 
 /** Brings quiet voices up slowly, without ever clipping a loud one. [most] = 1 changes nothing. */
 class Gain(private val most: Float) {
-    private var voice = 0f
+    // Starts as if the table were loud: a burst of gain in the first seconds made the service lose the voices in a noisy room.
+    private var voice = TARGET
     private var now = 1f
 
     fun apply(pcm: ShortArray) {
