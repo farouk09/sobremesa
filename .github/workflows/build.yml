@@ -22,12 +22,19 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/release.p12
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> $GITHUB_ENV
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**') }}-${{ github.sha }}
+          restore-keys: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**') }}-
       - name: Compilation et tests
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           export JAVA_HOME=$JAVA_HOME_21_X64
-          gradle --no-daemon testDebugUnitTest assembleRelease assembleDebug
+          gradle --no-daemon --build-cache --parallel testDebugUnitTest assembleRelease assembleDebug
           mkdir out
           cp app/build/outputs/apk/release/app-release.apk out/sobremesa.apk
           cp app/build/outputs/apk/debug/app-debug.apk out/sobremesa-debug.apk
