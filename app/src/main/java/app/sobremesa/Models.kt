@@ -28,7 +28,8 @@ object Models {
         "gemma-4-E4B-it.litertlm", 3_486_040_064, "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d")
 
     fun brain(e: Engine) = when (e) { Engine.FAST -> e2b; Engine.PRECISE -> e4b; Engine.CLOUD -> null }
-    fun needed(e: Engine) = ear + listOfNotNull(brain(e))
+    /** The Internet engine needs nothing. */
+    fun needed(e: Engine) = brain(e)?.let { ear + it }.orEmpty()
 
     /** The larger model needs a 12 GB phone, which reports a little less. */
     fun fitsPrecise(c: Context) = memory(c) > 10_000_000_000L

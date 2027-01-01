@@ -101,13 +101,13 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
             }
         }
         if (lesson.lines.count { it != null } < said.size) Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (prefs.engine == Engine.CLOUD) { Text(t("Ces phrases seront envoyées à Google.", "These sentences will be sent to Google.", "Estas frases se enviarán a Google."), color = Tone.Lemon, fontSize = 15.sp, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp)) }
+            if (prefs.engine == Engine.CLOUD) { Text(t("Ces phrases seront envoyées à ${prefs.host.label}.", "These sentences will be sent to ${prefs.host.label}.", "Estas frases se enviarán a ${prefs.host.label}."), color = Tone.Lemon, fontSize = 15.sp, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp)) }
             lesson.error?.let { Text(it, color = Tone.Tomato, modifier = Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp)); Spacer(Modifier.height(8.dp)) }
             Button({ Tutor.translate(c, card) }, Modifier.fillMaxWidth().height(60.dp), enabled = !lesson.busy && !card.waiting,
                 colors = ButtonDefaults.buttonColors(disabledContainerColor = Tone.Azul, disabledContentColor = Tone.Porcelain)) {
                 Text(if (lesson.busy || card.waiting) t("Je traduis", "Translating", "Traduciendo") else if (lesson.lines.any { it != null }) t("Traduire ce qui manque", "Translate what is missing", "Traducir lo que falta") else t("Traduire les phrases", "Translate the sentences", "Traducir las frases"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
-        } else Text(if (lesson.cloud) t("Traduit par Gemini, sur Internet : il peut se tromper.", "Translated by Gemini, on the Internet: it can be wrong.", "Traducido por Gemini, en Internet: puede equivocarse.") else t("Traduit par l'IA du téléphone : elle peut se tromper.", "Translated by the AI on your phone: it can be wrong.", "Traducido por la IA del móvil: puede equivocarse."), Modifier.fillMaxWidth().background(Tone.Noche).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 10.dp), color = Tone.Sky, fontSize = 14.sp)
+        } else Text(if (lesson.cloud) t("Traduit par une IA sur Internet : elle peut se tromper.", "Translated by an AI on the Internet: it can be wrong.", "Traducido por una IA en Internet: puede equivocarse.") else t("Traduit par l'IA du téléphone : elle peut se tromper.", "Translated by the AI on your phone: it can be wrong.", "Traducido por la IA del móvil: puede equivocarse."), Modifier.fillMaxWidth().background(Tone.Noche).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 10.dp), color = Tone.Sky, fontSize = 14.sp)
     }
     word?.let { WordSheet(it, speaker, muted) { word = null } }
 }

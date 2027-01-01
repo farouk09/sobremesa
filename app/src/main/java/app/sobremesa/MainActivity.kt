@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,12 +31,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,6 +82,9 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("direct")?.let { v -> Settings.update { it.copy(direct = v == "on") } }
         i.getStringExtra("pace")?.let { v -> Settings.update { it.copy(pace = Pace.valueOf(v)) } }
         if (i.hasExtra("fake")) ListenService.fake = true
+        i.getStringExtra("earUrl")?.let { ListenService.earUrl = it }
+        i.getStringExtra("hostUrl")?.let { ListenService.hostUrl = it }
+        i.getStringExtra("earModel")?.let { ListenService.earModel = it }
         i.getStringExtra("engine")?.let { v -> Settings.update { it.copy(engine = Engine.valueOf(v)) } }
         when (i.getStringExtra("do")) {
             "download" -> startForegroundService(Intent(this, DownloadService::class.java))
@@ -150,7 +157,7 @@ private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: (
                 Spacer(Modifier.height(20.dp))
                 Text(t("Ils parlent ${prefs.from.prompt}. Tu lis l'essentiel en ${prefs.to.prompt}.", "They speak ${prefs.from.label}. You read the gist in ${prefs.to.label}.", "Ellos hablan ${prefs.from.label.lowercase()}. Tú lees lo esencial en ${prefs.to.label.lowercase()}."), fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                Text(if (prefs.engine == Engine.CLOUD) t("Avec le moteur Internet, le son reste sur le téléphone et le texte entendu part chez Google.", "With the Internet engine, the sound stays on the phone and the text of what was heard goes to Google.", "Con el motor de Internet, el sonido se queda en el móvil y el texto de lo que se oye va a Google.")
+                Text(if (prefs.engine == Engine.CLOUD) t("Avec le moteur Internet, le son et le texte partent sur Internet.", "With the Internet engine, the sound and the text go over the Internet.", "Con el motor de Internet, el sonido y el texto van por Internet.")
                     else t("Tu télécharges tout une seule fois. Ensuite, ça marche sans Internet et rien ne sort du téléphone.", "You download everything once. After that it works offline and nothing leaves the phone.", "Lo descargas todo una sola vez. Después funciona sin Internet y nada sale del móvil."),
                     color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
                 Spacer(Modifier.height(24.dp))
@@ -207,7 +214,7 @@ private fun TableScreen(prefs: Prefs, start: () -> Unit, openSettings: () -> Uni
             }
             if (cards.isEmpty() && saying.isEmpty()) Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.BottomStart) {
                 Text(when (live.phase) {
-                    Phase.ON -> if (prefs.direct) t("Laisse-les parler. Je traduis chaque phrase.", "Let them talk. I translate every sentence.", "Déjalos hablar. Traduzco cada frase.") else t("Laisse-les parler. Je résume à la première vraie pause.", "Let them talk. I sum up at the first real pause.", "Déjalos hablar. Resumo en la primera pausa de verdad.")
+                    Phase.ON -> if (prefs.direct) t("Laisse-les parler. Je traduis chaque phrase.", "Let them talk. I translate every sentence.", "Déjalos hablar. Traduzco cada frase.") else t("Laisse-les parler. Je résume au fur et à mesure.", "Let them talk. I sum up as they go.", "Déjalos hablar. Resumo sobre la marcha.")
                     Phase.LOADING, Phase.STOPPING -> t("Je mets la table.", "Setting the table.", "Estoy poniendo la mesa.")
                     Phase.OFF -> t("Pose le téléphone au milieu de la table.", "Put the phone in the middle of the table.", "Pon el móvil en el centro de la mesa.")
                 }, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
@@ -285,8 +292,8 @@ private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit
             live.phase == Phase.STOPPING -> if (prefs.direct) t("Je termine", "Finishing", "Estoy terminando") else t("Je termine le dernier résumé", "Finishing the last summary", "Estoy terminando el último resumen")
             !on -> live.loading
             live.notice.isNotEmpty() -> live.notice
-            live.thinking -> t("Je résume", "Summing up", "Resumiendo")
-            live.words > 0 && !prefs.direct -> t("Je les laisse finir", "Letting them finish", "Los dejo terminar")
+            live.thinking -> t("Je résume, et j'écoute toujours", "Summing up, and still listening", "Resumo y sigo escuchando")
+            live.words > 0 && !prefs.direct && prefs.engine != Engine.CLOUD -> t("Je les laisse finir", "Letting them finish", "Los dejo terminar")
             live.talking -> t("Ça parle", "They are talking", "Están hablando")
             else -> t("J'écoute", "Listening", "Escuchando")
         }, Modifier.background(Tone.Noche.copy(alpha = .7f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 17.sp, fontWeight = FontWeight.Medium)
@@ -327,7 +334,7 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pace.entries.forEach { r -> FilterChip(p.pace == r, { Settings.update { it.copy(pace = r) } }, { Text(r.label) }) }
             }
-            Text(p.pace.hint, color = Tone.Sky, fontSize = 14.sp)
+            Text(p.pace.hint(p.engine), color = Tone.Sky, fontSize = 14.sp)
             Head(t("Moteur de résumé", "Summary engine", "Motor de resumen"))
             val roomy = remember { Models.fitsPrecise(c) }
             Engine.entries.forEach { e ->
@@ -339,8 +346,7 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
                 }
             }
             if (live.phase != Phase.OFF) Text(t("Arrête l'écoute pour changer de moteur.", "Stop listening to change the engine.", "Para la escucha para cambiar de motor."), color = Tone.Tomato, fontSize = 14.sp)
-            if (p.engine == Engine.CLOUD) OutlinedTextField(p.apiKey, { v -> Settings.update { it.copy(apiKey = v.trim()) } }, Modifier.fillMaxWidth(),
-                label = { Text(t("Clé Gemini (aistudio.google.com)", "Gemini key (aistudio.google.com)", "Clave de Gemini (aistudio.google.com)")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            if (p.engine == Engine.CLOUD) OnlineKeys(p, live.phase == Phase.OFF)
             NameField(p.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -354,6 +360,33 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
         }
     }
 }
+
+/** One key to recognise the speech, one to write; both can be tried here, before the meal. */
+@Composable
+private fun OnlineKeys(p: Prefs, idle: Boolean) {
+    val scope = rememberCoroutineScope()
+    var result by remember(p.earKey, p.host, p.keys) { mutableStateOf<List<Pair<Boolean, String>>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Head(t("Reconnaître la parole", "Recognising the speech", "Reconocer el habla"))
+    KeyField("AssemblyAI", "assemblyai.com/dashboard", p.earKey, idle) { v -> Settings.update { it.copy(earKey = v) } }
+    Text(t("Avec un compte gratuit, AssemblyAI peut garder le son pour entraîner ses modèles. Un compte payant permet de le refuser.", "With a free account, AssemblyAI may use the sound to train its models. A paid account lets you refuse.", "Con una cuenta gratuita, AssemblyAI puede usar el sonido para entrenar sus modelos. Una cuenta de pago permite negarse."), color = Tone.Sky, fontSize = 14.sp)
+    Head(t("Écrire les résumés", "Writing the summaries", "Escribir los resúmenes"))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Host.entries.forEach { h -> FilterChip(p.host == h, { Settings.update { it.copy(host = h) } }, { Text(h.label) }) }
+    }
+    KeyField(p.host.label, p.host.site, p.keys[p.host].orEmpty(), true) { v -> Settings.update { it.copy(keys = if (v.isEmpty()) it.keys - it.host else it.keys + (it.host to v)) } }
+    Text(t("Si tu donnes la clé de plusieurs services, un autre prend le relais quand la limite gratuite du premier est atteinte.", "If you give the key of several services, another one takes over when the free limit of the first is reached.", "Si das la clave de varios servicios, otro toma el relevo cuando se alcanza el límite gratuito del primero."), color = Tone.Sky, fontSize = 14.sp)
+    Button({
+        busy = true
+        scope.launch { result = withContext(Dispatchers.IO) { checkKeys(Settings.prefs.value) }; busy = false }
+    }, enabled = !busy && idle && (p.earKey.isNotEmpty() || p.keys.isNotEmpty())) { Text(if (busy) t("J'essaie", "Trying", "Probando") else t("Essayer mes clés", "Try my keys", "Probar mis claves")) }
+    result?.forEach { (ok, text) -> Text(text, color = if (ok) Tone.Lemon else Tone.Tomato, fontSize = 16.sp) }
+}
+
+@Composable
+private fun KeyField(who: String, site: String, value: String, enabled: Boolean, change: (String) -> Unit) = OutlinedTextField(value, { change(Net.key(it)) }, Modifier.fillMaxWidth(), enabled = enabled,
+    label = { Text(t("Clé $who", "$who key", "Clave de $who")) }, supportingText = { Text(t("À créer sur $site", "Create it on $site", "Créala en $site")) }, singleLine = true,
+    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
 
 @Composable
 private fun Head(t: String) = Text(t, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))

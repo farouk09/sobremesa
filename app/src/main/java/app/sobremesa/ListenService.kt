@@ -96,7 +96,7 @@ class ListenService : Service() {
         val stress = if (BuildConfig.DEBUG) intent?.getIntExtra("stress", 0) ?: 0 else 0
         thread(name = "sobremesa") {
             var error: String? = null
-            try { session(wav, stress) } catch (_: InterruptedException) {
+            try { if (Settings.prefs.value.engine == Engine.CLOUD && !(BuildConfig.DEBUG && fake)) online(wav) else session(wav, stress) } catch (_: InterruptedException) {
             } catch (t: Throwable) {
                 Log.e(TAG, "session", t)
                 error = if (t is OutOfMemoryError) t("Il manque de la mémoire. Ferme d'autres applications ou choisis un moteur plus léger.", "Not enough memory. Close other apps or choose a lighter engine.", "Falta memoria. Cierra otras aplicaciones o elige un motor más ligero.")
@@ -123,7 +123,7 @@ class ListenService : Service() {
             transducer = OfflineTransducerModelConfig(encoder = File(dir, "encoder.int8.onnx").path,
                 decoder = File(dir, "decoder.int8.onnx").path, joiner = File(dir, "joiner.int8.onnx").path),
             tokens = File(dir, "tokens.txt").path, modelType = "nemo_transducer", numThreads = 4)))
-        val b = if (BuildConfig.DEBUG && fake) FakeSummarizer() else Models.brain(prefs0.engine)?.let { RemoteGemma(this, Models.file(this, it).path) } ?: GeminiSummarizer()
+        val b = if (BuildConfig.DEBUG && fake) FakeSummarizer() else RemoteGemma(this, Models.file(this, (Models.brain(prefs0.engine) ?: Models.brain(Engine.FAST))!!).path)
         brain = b
         val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
 
@@ -400,6 +400,183 @@ class ListenService : Service() {
         }
     }
 
+    /** Everything on the Internet: the sound leaves without a break, and the summaries are written meanwhile. */
+    private fun online(wav: String?) {
+        Tutor.release()
+        val prefs0 = Settings.prefs.value
+        if (prefs0.earKey.isBlank()) throw SettingsError(t("Il manque ta clé AssemblyAI dans les réglages.", "Your AssemblyAI key is missing in the settings.", "Falta tu clave de AssemblyAI en los ajustes."))
+        if (prefs0.keys.isEmpty()) throw SettingsError(t("Il manque une clé pour le résumé dans les réglages.", "A key for the summaries is missing in the settings.", "Falta una clave para los resúmenes en los ajustes."))
+        val b = OnlineBrain { hostUrl ?: it.url }
+        brain = b
+        val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
+        val flow = Flow(prefs0.pace) // Also the lock for itself.
+        val lines = LinkedBlockingDeque<Card>()
+        fun now() = System.nanoTime() / 1e9
+        fun debug(s: String) { if (BuildConfig.DEBUG) Log.i(TAG, s) }
+        summariseNow = false
+        var complaint: String? = null
+        fun works(l: Live) = if (l.error != null && l.error == complaint) l.copy(error = null) else l
+        fun complain(m: String) { complaint = m; live.update { it.copy(error = m) } }
+
+        fun line(text: String) {
+            if (text.none { it.isLetter() }) return
+            val p = Settings.prefs.value
+            val card = Card(System.nanoTime(), System.currentTimeMillis(), "", SummaryGate.mentions(text, p.name), text, p.from, p.to, direct = true, waiting = true)
+            cards.update { (it + card).takeLast(KEEP) }
+            lines += card
+            while (lines.size > 12) { val old = lines.poll() ?: break; cards.update { l -> l.map { if (it.id == old.id) it.copy(waiting = false) else it } } }
+        }
+
+        var dead: String? = null
+        val ear = OnlineEar(prefs0.earKey, prefs0.from, prefs0.name, url = earUrl ?: OnlineEar.URL, model = earModel ?: OnlineEar.MODEL, log = ::debug, hear = object : OnlineEar.Listener {
+            override fun partial(turn: Int, text: String) {
+                val direct = Settings.prefs.value.direct
+                val n = synchronized(flow) { flow.partial(turn, text, now()); flow.words }
+                live.update { it.copy(words = n, talking = true, notice = "", heard = text, saying = if (direct) text else "") }
+            }
+            override fun final(turn: Int, text: String) {
+                debug("final: $text")
+                val p = Settings.prefs.value
+                val n = synchronized(flow) {
+                    val fresh = flow.final(turn, if (p.direct) "" else text, now(), SummaryGate.mentions(text, p.name))
+                    if (fresh && p.direct) line(text)
+                    flow.words
+                }
+                live.update { it.copy(words = n, talking = false, heard = text.ifEmpty { it.heard }, saying = "") }
+            }
+            override fun trouble(message: String?, fatal: Boolean) {
+                debug("ear: $message")
+                if (message == null) live.update { works(it) } else complain(message)
+                if (fatal) { dead = message; listening = false }
+            }
+        })
+
+        var seen: String? = null // The last summary, for the next one.
+        var seenAt = 0.0
+        fun summarise(text: String) {
+            val p = Settings.prefs.value
+            val id = System.nanoTime()
+            val before = seen?.takeIf { now() - seenAt < FORGET }
+            fun show(v: Verdict.Say) {
+                val card = Card(id, System.currentTimeMillis(), v.text, v.forYou, text, p.from, p.to)
+                cards.update { l -> if (l.any { it.id == id }) l.map { if (it.id == id) card.copy(time = it.time) else it } else (l + card).takeLast(KEEP) }
+            }
+            val t0 = System.nanoTime()
+            val raw = try { b.sum(text, before, p.brief, p) { part -> Prompt.shown(part, p.name.trim())?.let(::show) } }
+                catch (t: Throwable) { cards.update { l -> l.filter { it.id != id } }; throw t }
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            debug("summary words=${SummaryGate.countWords(text)} first=${b.first}ms in ${ms}ms (${b.where}) before=${before != null}: $text > $raw")
+            live.update { works(it).copy(stats = t("Résumé", "Summary", "Resumen") + " : ${"%.1f".format(b.first / 1000f)} s, ${"%.1f".format(ms / 1000f)} s (${b.where})") }
+            val v = Prompt.parse(raw, p.name.trim())
+            if (v !is Verdict.Say) { cards.update { l -> l.filter { it.id != id } }; return }
+            show(v)
+            seen = v.text; seenAt = now()
+            if (Settings.prefs.value.voice) voice.say(if (v.forYou) "${p.to.calling} ${v.text}" else v.text)
+            if (Settings.prefs.value.learn) addWords(id)
+        }
+
+        fun translate() {
+            val batch = mutableListOf(lines.poll() ?: return)
+            while (batch.sumOf { SummaryGate.countWords(it.original) } < 60) batch += lines.peek()?.takeIf { it.from == batch[0].from && it.to == batch[0].to }?.also { lines.poll() } ?: break
+            val p = Settings.prefs.value
+            val one = batch[0].copy(original = batch.joinToString(" ") { it.original }, forYou = batch.any { it.forYou })
+            val rest = batch.drop(1).map { it.id }.toSet()
+            fun show(text: String, waiting: Boolean) = cards.update { l -> l.filter { it.id !in rest }.map { if (it.id == one.id) one.copy(text = text, waiting = waiting) else it } }
+            val t0 = System.nanoTime()
+            val text = try { b.run(one.original, p.brief.copy(direct = true, from = one.from, to = one.to), p) { show(it.trim(), true) }.trim() }
+                catch (t: Throwable) { show("", true); lines.addFirst(one); throw t }
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            debug("direct lines=${batch.size} first=${b.first}ms in ${ms}ms (${b.where}), waiting=${lines.size}: ${one.original} > $text")
+            show(text, false)
+            live.update { works(it).copy(stats = t("Traduction", "Translation", "Traducción") + " : ${"%.1f".format(b.first / 1000f)} s, ${"%.1f".format(ms / 1000f)} s (${b.where})") }
+            if (text.isNotEmpty() && Settings.prefs.value.voice) voice.say(text)
+        }
+
+        /** What to do now: a passage to sum up, or null. */
+        fun next(): String? {
+            val p = Settings.prefs.value
+            val manual = summariseNow
+            if (manual) summariseNow = false
+            val step = synchronized(flow) {
+                flow.pace = p.pace
+                when { manual -> flow.takeAll(); p.direct -> flow.pollLine(now()); else -> flow.poll(now()) }
+            }
+            return when (step) {
+                Flow.Step.Nothing -> null
+                Flow.Step.Cut -> { ear.cut(); null }
+                is Flow.Step.Take -> if (p.direct) { line(step.text); null } else step.text
+            }
+        }
+
+        val work = thread(start = false, name = "online-brain") {
+            var failures = 0
+            while (listening) {
+                val text = next()
+                if (text == null && lines.isEmpty()) { Thread.sleep(40); continue }
+                live.update { it.copy(thinking = text != null, words = synchronized(flow) { flow.words }) }
+                try {
+                    if (text != null) summarise(text) else translate()
+                    failures = 0
+                } catch (_: InterruptedException) { if (text != null) synchronized(flow) { flow.giveBack(text, now()) }; break
+                } catch (t: Throwable) {
+                    Log.e(TAG, "online", t)
+                    if (text != null) synchronized(flow) { flow.giveBack(text, now()) }
+                    complain(t.message ?: t.javaClass.simpleName)
+                    val before = Settings.prefs.value
+                    val wait = if (t is LimitError) minOf(t.seconds, 30) * 1_000 else minOf(15_000L, 1_000L shl minOf(failures, 4))
+                    failures++
+                    val until = System.currentTimeMillis() + wait
+                    live.update { it.copy(thinking = false) }
+                    while (listening && !summariseNow && Settings.prefs.value == before && (t is SettingsError || System.currentTimeMillis() < until)) Thread.sleep(100)
+                }
+                live.update { it.copy(thinking = false) }
+            }
+        }
+
+        try {
+            shared = b
+            val source = if (wav != null) WavSource(File(wav)) else MicSource(this)
+            live.update { it.copy(phase = Phase.ON, loading = "") }
+            work.start()
+            source.use { src ->
+                val pcm = ShortArray(BLOCK)
+                var silenced = false
+                var ticks = 0
+                while (listening) {
+                    src.read(pcm)
+                    if (src.silenced != silenced) {
+                        silenced = src.silenced
+                        live.update { it.copy(silenced = silenced, talking = false, level = 0f) }
+                        if (silenced) ear.pause()
+                    }
+                    if (silenced) continue
+                    ear.send(pcm)
+                    if (++ticks % 3 == 0) { val lvl = pcm.maxOf { abs(it.toInt()) } / 32768f; live.update { it.copy(level = lvl) } }
+                }
+            }
+            // The user stopped, maybe right after a good story: finish what was heard.
+            live.update { it.copy(phase = Phase.STOPPING, talking = false, level = 0f) }
+            ear.close()
+            work.join(20_000)
+            dead?.let { throw SettingsError(it) }
+            if (!work.isAlive) try {
+                val end = synchronized(flow) { flow.takeAll() }
+                if (end is Flow.Step.Take) if (Settings.prefs.value.direct) line(end.text) else { live.update { it.copy(thinking = true) }; summarise(end.text) }
+                while (lines.isNotEmpty()) translate()
+            } catch (_: InterruptedException) {
+            } catch (t: Throwable) { Log.e(TAG, "last", t); complain(t("Le dernier résumé a échoué : ${t.message}", "The last summary failed: ${t.message}", "El último resumen ha fallado: ${t.message}")) }
+        } finally {
+            listening = false
+            brain = null
+            shared = null
+            ear.close()
+            b.close()
+            voice.close()
+            if (work.isAlive) work.join(5_000)
+            cards.update { l -> if (l.none { it.waiting }) l else l.map { it.copy(waiting = false) } }
+        }
+    }
+
     private fun note(): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, ListenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
@@ -419,6 +596,12 @@ class ListenService : Service() {
         private const val LONGEST = 15f
         /** Debug only: listen without Gemma. */
         var fake = false
+        /** Debug only: a server on the computer in place of the real ones, or another recogniser. */
+        var earUrl: String? = null
+        var hostUrl: String? = null
+        var earModel: String? = null
+        /** Seconds after which the previous summary says nothing about what comes next. */
+        private const val FORGET = 120.0
         val live = MutableStateFlow(Live())
         val cards = MutableStateFlow<List<Card>>(emptyList())
         @Volatile var summariseNow = false

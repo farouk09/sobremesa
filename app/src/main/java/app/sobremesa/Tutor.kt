@@ -59,7 +59,7 @@ object Tutor {
     }
 
     private fun brain(c: Context, p: Prefs): Summarizer {
-        if (p.engine == Engine.CLOUD) return GeminiSummarizer()
+        if (p.engine == Engine.CLOUD) return OnlineBrain()
         while (true) {
             when (ListenService.live.value.phase) {
                 Phase.ON -> ListenService.shared?.let { return it }
