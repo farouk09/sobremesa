@@ -9,7 +9,70 @@ class LogicTest {
         assertTrue(Words.mentions("oye Faruk ven", "Farouk"))
         assertFalse(Words.mentions("quiero más paella por favor", "Farouk"))
         assertFalse(Words.mentions("hola", ""))
+        for (w in listOf("faro", "farol", "fruta", "favor", "fuerte", "farsa", "fácil", "fama", "barco", "Paco", "fuego", "fui")) assertFalse(w, Words.mentions("el $w de mi casa", "Farouk"))
+        for (w in listOf("Farouk", "Faruk", "Farruk", "Faruc", "farouk.", "¿Farouk?", "Farouq")) assertTrue(w, Words.mentions("oye $w ven", "Farouk"))
+        assertTrue(Words.mentions("Ana, ven", "Ana")); assertFalse(Words.mentions("una casa", "Ana")); assertFalse(Words.mentions("Marta viene", "Mario"))
     }
+
+    @Test fun talkingAboutSomebodyIsNotTalkingToThem() {
+        for (s in listOf("Farouk, ¿a ti te gusta el pescado?", "¿Quieres pan, Farouk?", "Oye Farouk, ven.", "Mira. Farouk, prueba esto", "¿Farouk?")) assertTrue(s, Words.calls(s, "Farouk"))
+        for (s in listOf("Ayer fui con Farouk al mercado.", "A Farouk le gusta el pescado.", "Dile a Farouk que venga.", "Farouk es muy simpático.", "¿Quieres pan, Antonio?")) assertFalse(s, Words.calls(s, "Farouk"))
+    }
+
+    @Test fun theWriterOnlyLearnsTheNameWhenItWasSaid() {
+        val b = Brief("", Detail.NORMAL, Lang.ES, Lang.FR)
+        assertFalse("Pour toi" in Prompt.system(b) || Prompt.examples(b).any { "Pour toi" in it.second })
+        val c = b.copy(name = "Farouk")
+        assertTrue("Farouk" in Prompt.system(c) && Prompt.examples(c).any { it.second.startsWith("Pour toi :") })
+        for (f in Lang.entries) for (to in Lang.entries) Prompt.examples(c.copy(from = f, to = to)).last().let { assertTrue("Farouk" in it.first && "Farouk" in it.second && "Pour toi" !in it.second) }
+    }
+
+    @Test fun onlySentencesThatWereReallySaidEnterTheNotebook() {
+        val heard = "¡Qué cara más dura! Tú no pagues nada, habla con el seguro. ¿Te pongo un poco más de vino?"
+        val raw = "- ¿Te pongo un poco más? | Je te ressers un peu ? | Te pongo | pour resservir quelqu'un\n¡Qué cara más dura! | Quel culot ! | qué cara más dura | quand quelqu'un exagère\nMe encanta la playa de noche | J'adore la plage la nuit | Me encanta | pour dire qu'on adore\nno pagues nada | ne paie rien | pagar | ordre\nRIEN"
+        assertEquals(listOf("¿Te pongo un poco más?", "¡Qué cara más dura!"), Prompt.parsePicks(raw, heard).map { it.said })
+        assertTrue(Prompt.parsePicks("RIEN", heard).isEmpty())
+        assertEquals("La baignoire d'Antonio", Prompt.parseTitle("« La baignoire d'Antonio ».\nVoilà"))
+    }
+
+    private fun n(front: String, key: String, step: Int = 0, due: Long = 0, dinner: Long = 1) = Note("p:$front", front, "x", "", Lang.ES, step, due, key, dinner, true)
+
+    @Test fun exercisesGetHarder() {
+        val l = listOf(n("¿Te pongo un poco más?", "Te pongo"), n("¡Qué cara más dura!", "qué cara"), n("Me da igual, de verdad.", "Me da igual"))
+        fun at(s: Int, all: List<Note> = l) = l[0].copy(step = s).drill(all)
+        assertEquals(listOf(Drill.UNDERSTAND, Drill.FILL, Drill.FILL, Drill.SAY), (0..3).map { at(it) })
+        assertEquals("nothing to choose from yet", Drill.UNDERSTAND, at(1, l.take(2)))
+        assertEquals("¿" to " un poco más?", l[0].around); assertEquals("¡" to " más dura!", l[1].around)
+        val many = (1..20).map { n("frase $it", "frase", dinner = it.toLong()) } + (1..20).map { n("vieja $it", "vieja", 3, it.toLong()) } + n("mañana", "mañana", 3, 1_000)
+        val s = Carnet.session(many, 100)
+        assertEquals(Carnet.SESSION, s.size); assertEquals(5, s.count { it.step == 0 }); assertEquals("frase 20", s.first { it.step == 0 }.front); assertTrue(s.none { it.due > 100 })
+    }
+
+    @Test fun everyDinnerIsKept() {
+        val dir = java.nio.file.Files.createTempDirectory("dinners").toFile()
+        fun card(t: Long, s: String) = Card(t, t, s, false, "dicho $s", Lang.ES, Lang.FR)
+        val h = 3_600_000L; val day = 24 * h
+        try {
+            ListenService.cards.value = emptyList()
+            Dinners.init(dir, day); assertTrue(Dinners.all.value.isEmpty())
+            Dinners.begin(day); ListenService.cards.value = listOf(card(day + 1, "un"), card(day + h, "deux")); Dinners.save(); Dinners.name(Dinners.now.value.id, "La baignoire")
+            // A coffee, then back at the same table.
+            Dinners.begin(day + 3 * h); assertEquals(2, ListenService.cards.value.size)
+            // The next evening is another dinner, without asking.
+            Dinners.begin(2 * day); assertTrue(ListenService.cards.value.isEmpty())
+            ListenService.cards.value = listOf(card(2 * day + 1, "trois")); Dinners.save()
+            assertEquals(listOf("", "La baignoire"), Dinners.all.value.map { it.title })
+            // After a restart everything is still there, and the last dinner goes on if it is recent.
+            ListenService.cards.value = emptyList(); Dinners.init(dir, 2 * day + h)
+            assertEquals(listOf("trois"), ListenService.cards.value.map { it.text })
+            val first = Dinners.all.value.last(); assertEquals(2, first.count)
+            assertEquals(listOf(card(day + 1, "un"), card(day + h, "deux")), Dinners.cards(first.id))
+            Dinners.fresh(2 * day + 2 * h); assertTrue(ListenService.cards.value.isEmpty()); assertEquals(2, Dinners.all.value.size)
+            Dinners.resume(first.id); assertEquals(2, ListenService.cards.value.size)
+            Dinners.delete(first.id); assertTrue(ListenService.cards.value.isEmpty()); assertEquals(listOf("trois"), Dinners.cards(Dinners.all.value.single().id).map { it.text })
+        } finally { dir.deleteRecursively(); ListenService.cards.value = emptyList() }
+    }
+
 
     @Test fun liveExamplesAreTranslations() {
         val b = Brief("Farouk", Detail.NORMAL, Lang.ES, Lang.FR, direct = true)
@@ -25,7 +88,9 @@ class LogicTest {
         assertTrue(Prompt.parse("Rien de grave pour Papa, il va bien.") is Verdict.Say)
         assertTrue(Prompt.parse("Attendre le bus a pris deux heures à Marta.") is Verdict.Say)
         assertEquals(Verdict.Say("On te demande si tu as faim.", true), Prompt.parse("**Pour toi :** on te demande si tu as faim."))
-        assertTrue((Prompt.parse("Quelqu'un demande à Farouk s'il aime le poisson.", "Farouk") as Verdict.Say).forYou)
+        assertFalse((Prompt.parse("Quelqu'un demande à Farouk s'il aime le poisson.") as Verdict.Say).forYou)
+        // Nobody said the first name: the model imagined it.
+        assertEquals(Verdict.Say("On te demande si tu as faim.", false), Prompt.parse("Pour toi : on te demande si tu as faim.", called = false))
         assertEquals(Verdict.Say("On te demande si tu as faim.", true), Prompt.parse("Pour toi : on te demande si tu as faim."))
         assertEquals(Verdict.Say("Rien ne va plus au travail de Marta, elle démissionne en mars.", false),
             Prompt.parse("Rien ne va plus au travail de Marta, elle démissionne en mars."))
@@ -80,24 +145,8 @@ class LogicTest {
         assertEquals("sentar", dico.read("sentaos").first().word.lemma)
         assertEquals("decir", dico.read("dígame").first().word.lemma)
         assertEquals("ir", dico.read("vete").first().word.lemma)
-        val rude = dico.teach("Eres un cabrón, te lo dije en la playa.", { false }, 9).map { it.word.lemma }
-        assertFalse("cabrón" in rude)
-        assertEquals("mañana.d", dico.teach("Nos vamos mañana.", { false }, 9).first { it.form == "mañana" }.word.key)
-        assertEquals("mañana.n", dico.teach("Nos vemos por la mañana.", { false }, 9).first { it.form == "mañana" }.word.key)
         assertTrue(dico.sayings(listOf("Vamos a ver a mis abuelos.")).none { it.lemma == "vamos a ver" })
         assertEquals("sentar", dico.read("siéntate").first().word.lemma)
-    }
-
-    @Test fun teachesOnlyRealUsefulWords() {
-        val w = dico.teach("Oye, el sábado vamos a la playa de Bolonia. Hay que llevar la sombrilla y la nevera, y comemos en el chirendito con Carmen.", { false }, 9).map { it.word.lemma }
-        println("TEACH $w")
-        assertTrue("nevera" in w && "sombrilla" in w && "llevar" in w); assertEquals("hay que", w[0]); assertFalse("chirendito" in w || "carmen" in w || "ser" in w || "que" in w)
-    }
-
-    @Test fun prefersTheWordsOfTheStory() {
-        val w = dico.teach("Subo corriendo, llamo a su puerta, no contesta nadie, y el agua salía por la escalera. Llamé a los bomberos y rompieron la puerta.", { false }).map { it.word.lemma }
-        println("TEACH $w"); assertTrue("$w", w.none { it in setOf("ir", "hacer", "llamar", "salir") })
-        assertFalse(dico.teach("Los bomberos rompieron la puerta.", { it.lemma == "puerta" }).any { it.word.lemma == "puerta" })
     }
 
     @Test fun reviewIntervalsGrow() {

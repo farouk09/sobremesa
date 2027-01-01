@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -40,24 +41,8 @@ fun rememberSpeaker(): Speaker {
 @Composable
 private fun kept(id: String): Boolean { val notes by Carnet.notes.collectAsState(); return notes.any { it.id == id } }
 
-/** The words offered under a summary: what they said, what it means, and one tap to keep it. */
 @Composable
-fun Words(words: List<Found>, ink: Color, soft: Color, open: (String) -> Unit) = Column(Modifier.padding(top = 10.dp)) {
-    words.forEach { f ->
-        val note = Carnet.of(f.word)
-        val has = kept(note.id)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { open(f.form) }, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                Text(f.word.withArticle, color = ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text(f.word.fr + if (f.form == f.word.lemma) "" else t(". Ils ont dit « ${f.form} ».", ". They said \"${f.form}\".", ". Han dicho «${f.form}»."), color = soft, fontSize = 16.sp, lineHeight = 20.sp)
-            }
-            TextButton({ Carnet.toggle(note) }, colors = ButtonDefaults.textButtonColors(contentColor = ink)) { Text(if (has) t("Gardé", "Kept", "Guardada") else t("Garder", "Keep", "Guardar"), fontWeight = FontWeight.Bold, textDecoration = if (has) null else TextDecoration.Underline) }
-        }
-    }
-}
-
-@Composable
-private fun Top(title: String, close: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+fun Top(title: String, close: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, modifier = Modifier.weight(1f))
     TextButton(close) { Text(t("Fermer", "Close", "Cerrar")) }
 }
@@ -144,7 +129,7 @@ fun WordSheet(form: String, speaker: Speaker, muted: Boolean, close: () -> Unit)
                 if (r.word.kind != 'x') Row(Modifier.offset(x = (-12).dp)) {
                     val colors = ButtonDefaults.textButtonColors(contentColor = Tone.Azul)
                     TextButton({ Carnet.toggle(note) }, colors = colors) { Text(if (kept(note.id)) t("Gardé dans le carnet", "In the notebook", "En el cuaderno") else t("Garder", "Keep", "Guardar"), fontWeight = FontWeight.Bold) }
-                    if (!kept(note.id)) TextButton({ Carnet.knows(r.word); ListenService.forget(r.word); close() }, colors = colors) { Text(t("Je connais déjà", "I know it already", "Ya la conozco")) }
+                    if (!kept(note.id)) TextButton({ Carnet.knows(r.word); close() }, colors = colors) { Text(t("Je connais déjà", "I know it already", "Ya la conozco")) }
                 }
             }
         }
@@ -182,30 +167,50 @@ fun CarnetScreen(close: () -> Unit) {
     val speaker = rememberSpeaker()
     val muted = live.phase != Phase.OFF && !Voice.headphones(c)
     BackHandler { if (queue != null) queue = null else close() }
-    val due = notes.filter { it.step == 0 || it.due <= System.currentTimeMillis() }
     queue?.let { q -> Review(q, notes, turn, speaker, muted, { knew -> turn++; queue = if (knew) q.drop(1) else q.drop(1) + q[0] }) { queue = null }; return }
+    val due = remember(notes) { Carnet.session(notes, System.currentTimeMillis()) }
+    // The sentences of one dinner stay together, the latest dinner first.
+    val groups = remember(notes) { notes.asReversed().groupBy { if (it.dinner == 0L) 0L else startOfDay(it.dinner) }.toSortedMap(compareByDescending { it }) }
     Column(Modifier.fillMaxSize().background(Tone.Azul)) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
             Top(t("Carnet", "Notebook", "Cuaderno"), close)
             if (notes.isEmpty()) Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Bottom) {
-                Text(t("Garde les mots qui te plaisent.", "Keep the words you like.", "Guarda las palabras que te gusten."), fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
+                Text(if (prefs.collect) t("Il se remplit tout seul.", "It fills itself.", "Se llena solo.") else t("Garde les phrases qui te plaisent.", "Keep the sentences you like.", "Guarda las frases que te gusten."), fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
-                Text(if (prefs.hasWords) t("Active « J'apprends » pendant le repas, ou touche un résumé et choisis un mot ou une phrase. Tu les réviseras ici.", "Turn on \"Learn\" during the meal, or tap a summary and pick a word or a sentence. You will review them here.", "Activa «Aprendo» durante la comida, o toca un resumen y elige una palabra o una frase. Las repasarás aquí.") else t("Touche un résumé, traduis ses phrases et garde celles qui te plaisent. Tu les réviseras ici.", "Tap a summary, translate it, and keep the sentences you want to learn. You will review them here.", "Toca un resumen, traduce sus frases y guarda las que te gusten. Las repasarás aquí."), color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
-            } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(notes.asReversed(), key = { it.id }) { n ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(n.front, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
-                            Text(n.back, color = Tone.Sky, fontSize = 16.sp, lineHeight = 22.sp)
-                        }
-                        TextButton({ Carnet.toggle(n) }) { Text(t("Retirer", "Remove", "Quitar")) }
-                    }
+                Text(if (prefs.collect) t("Pendant le repas, j'y mets les phrases que tu pourras redire toi-même. Tu les retrouveras ici pour les apprendre.", "During the meal I put here the sentences you could say yourself. Come back to learn them.", "Durante la comida pongo aquí las frases que podrás decir tú. Vuelve para aprenderlas.")
+                    else t("Touche un résumé, traduis ses phrases et garde celles que tu veux apprendre.", "Tap a summary, translate its sentences and keep the ones you want to learn.", "Toca un resumen, traduce sus frases y guarda las que quieras aprender."), color = Tone.Sky, fontSize = 18.sp, lineHeight = 26.sp)
+            } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                groups.forEach { (day, l) ->
+                    item(key = "day$day") { Text(if (day == 0L) t("Ajouté par toi", "Added by you", "Añadido por ti") else t("Entendu ${onDay(day)}", "Heard on ${onDay(day)}", "Oído ${onDay(day)}"), color = Tone.Lemon, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp)) }
+                    items(l, key = { it.id }) { n -> NoteRow(n, muted, speaker) }
                 }
             }
         }
         if (notes.isNotEmpty()) Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp)) {
-            Button({ queue = (due.ifEmpty { notes }).map { it.id }.shuffled().take(20) }, Modifier.fillMaxWidth().height(60.dp)) {
-                Text(if (due.isEmpty()) t("Rien à réviser, revoir quand même", "Nothing due, review anyway", "Nada pendiente, repasar igualmente") else t("Réviser (${due.size})", "Review (${due.size})", "Repasar (${due.size})"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Button({ turn++; queue = due.ifEmpty { notes.shuffled().take(Carnet.SESSION) }.map { it.id } }, Modifier.fillMaxWidth().height(60.dp)) {
+                Text(if (due.isEmpty()) t("Tout est su, revoir quand même", "All known, review anyway", "Todo aprendido, repasar igualmente") else t("Apprendre (${due.size})", "Learn (${due.size})", "Aprender (${due.size})"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** The part worth remembering stands out in its sentence. */
+private fun marked(n: Note, color: Color) = buildAnnotatedString {
+    val a = n.around ?: return@buildAnnotatedString append(n.front)
+    append(a.first); withStyle(SpanStyle(color = color)) { append(n.front.substring(a.first.length, n.front.length - a.second.length)) }; append(a.second)
+}
+
+@Composable
+private fun NoteRow(n: Note, muted: Boolean, speaker: Speaker) {
+    var open by remember(n.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = !open }) {
+        Text(marked(n, Tone.Lemon), fontSize = 21.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
+        Text(n.back, color = Tone.Sky, fontSize = 17.sp, lineHeight = 23.sp)
+        if (open) {
+            if (n.detail.isNotEmpty()) Text(n.detail, Modifier.padding(top = 4.dp), fontSize = 16.sp, lineHeight = 22.sp)
+            Row(Modifier.offset(x = (-12).dp)) {
+                TextButton({ speaker.say(n.front.removeSuffix(" (féminin)"), n.lang) }, enabled = !muted) { Text(t("Écouter", "Listen", "Escuchar")) }
+                TextButton({ Carnet.refuse(n) }) { Text(t("Retirer", "Remove", "Quitar")) }
             }
         }
     }
@@ -215,25 +220,49 @@ fun CarnetScreen(close: () -> Unit) {
 private fun Review(queue: List<String>, notes: List<Note>, turn: Int, speaker: Speaker, muted: Boolean, next: (Boolean) -> Unit, close: () -> Unit) {
     val note = notes.find { it.id == queue.firstOrNull() }
     var shown by remember(turn) { mutableStateOf(false) }
+    val drill = remember(turn) { note?.drill(notes) ?: Drill.UNDERSTAND }
+    val choices = remember(turn) { if (note == null || drill != Drill.FILL) emptyList() else (note.wrong(notes).shuffled().take(2) + note.front.substring(note.around!!.first.length, note.front.length - note.around!!.second.length)).shuffled() }
+    var picked by remember(turn) { mutableStateOf<String?>(null) }
+    val right = picked != null && picked.equals(note?.key, ignoreCase = true)
     Column(Modifier.fillMaxSize().background(Tone.Azul)) {
         Column(Modifier.weight(1f).statusBarsPadding()) {
-            Top(if (note == null) t("C'est fini", "All done", "Se acabó") else if (queue.size == 1) t("Dernière carte", "Last card", "Última tarjeta") else t("Encore ${queue.size}", "${queue.size} to go", "Quedan ${queue.size}"), close)
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                if (note == null) Text(t("Bravo. Je te redonnerai chaque mot juste avant que tu l'oublies.", "Well done. Each card will come back just before you forget it.", "Muy bien. Cada tarjeta volverá justo antes de que la olvides."), fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
-                else Column(Modifier.fillMaxWidth().heightIn(min = 280.dp).clip(RoundedCornerShape(28.dp)).background(Tone.Porcelain).clickable { shown = true }.padding(28.dp), verticalArrangement = Arrangement.Center) {
-                    val big = note.front.length < 30
-                    Text(note.front, color = Tone.Noche, fontSize = if (big) 36.sp else 25.sp, lineHeight = if (big) 42.sp else 32.sp, fontWeight = FontWeight.ExtraBold)
-                    TextButton({ speaker.say(note.front.removeSuffix(" (féminin)"), note.lang) }, Modifier.offset(x = (-12).dp), enabled = !muted, colors = ButtonDefaults.textButtonColors(contentColor = Tone.Azul)) { Text(t("Écouter", "Listen", "Escuchar"), fontWeight = FontWeight.Bold) }
-                    Spacer(Modifier.height(16.dp))
-                    if (shown) { Text(note.back, color = Tone.Azul, fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium); if (note.detail.isNotEmpty()) Text(note.detail, color = Tone.Azul, fontSize = 16.sp) }
-                    else Text(t("Touche la carte pour voir le sens", "Tap the card to see the meaning", "Toca la tarjeta para ver el significado"), color = Tone.Azul, fontSize = 17.sp)
+            Top(if (note == null) t("C'est fini", "All done", "Se acabó") else if (queue.size == 1) t("Dernière phrase", "Last one", "Última frase") else t("Encore ${queue.size}", "${queue.size} to go", "Quedan ${queue.size}"), close)
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), contentAlignment = Alignment.Center) {
+                if (note == null) Text(t("Bravo. Chaque phrase reviendra juste avant que tu l'oublies.", "Well done. Each sentence will come back just before you forget it.", "Muy bien. Cada frase volverá justo antes de que la olvides."), fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+                else Column(Modifier.fillMaxWidth()) {
+                    Text(when (drill) {
+                        Drill.UNDERSTAND -> t("Qu'est-ce que ça veut dire ?", "What does it mean?", "¿Qué significa?")
+                        Drill.FILL -> t("Qu'est-ce qui manque ?", "What is missing?", "¿Qué falta?")
+                        Drill.SAY -> t("Dis-le à voix haute en ${note.lang.prompt}.", "Say it aloud in ${note.lang.label}.", "Dilo en voz alta en ${note.lang.label.lowercase()}.")
+                    }, color = Tone.Lemon, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(14.dp))
+                    val done = shown || picked != null
+                    Column(Modifier.fillMaxWidth().heightIn(min = 220.dp).clip(RoundedCornerShape(28.dp)).background(Tone.Porcelain).clickable(enabled = drill != Drill.FILL) { shown = true }.padding(28.dp), verticalArrangement = Arrangement.Center) {
+                        val size = if (note.front.length < 30) 32.sp else 25.sp
+                        val line = if (note.front.length < 30) 39.sp else 32.sp
+                        if (drill != Drill.SAY || done) {
+                            Text(if (drill == Drill.FILL && !done) AnnotatedString(note.around!!.let { it.first + "_____" + it.second }) else marked(note, Tone.Azul), color = Tone.Noche, fontSize = size, lineHeight = line, fontWeight = FontWeight.ExtraBold)
+                            if (drill != Drill.FILL || done) TextButton({ speaker.say(note.front.removeSuffix(" (féminin)"), note.lang) }, Modifier.offset(x = (-12).dp), enabled = !muted, colors = ButtonDefaults.textButtonColors(contentColor = Tone.Azul)) { Text(t("Écouter", "Listen", "Escuchar"), fontWeight = FontWeight.Bold) }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        if (drill != Drill.UNDERSTAND || done) Text(note.back, color = Tone.Azul, fontSize = if (drill == Drill.SAY && !done) 27.sp else 20.sp, lineHeight = if (drill == Drill.SAY && !done) 34.sp else 27.sp, fontWeight = FontWeight.Medium)
+                        // When to use it: also a help to find it, except in the exercise where it would give the answer away.
+                        if (note.detail.isNotEmpty() && done) Text(note.detail, Modifier.padding(top = 8.dp), color = Tone.Azul, fontSize = 16.sp, lineHeight = 22.sp)
+                    }
+                    if (drill == Drill.FILL) choices.forEach { w ->
+                        val good = w.equals(note.key, ignoreCase = true)
+                        Spacer(Modifier.height(10.dp))
+                        Button({ if (picked == null) picked = w }, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp),
+                            colors = if (picked != null && good) ButtonDefaults.buttonColors(Tone.Lemon, Tone.Noche) else if (picked == w) ButtonDefaults.buttonColors(Tone.Tomato, Tone.Noche) else ButtonDefaults.buttonColors(Tone.Noche, Tone.Porcelain)) { Text(w, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val m = Modifier.weight(1f).height(60.dp)
             if (note == null) Button(close, m) { Text(t("Retour au carnet", "Back to the notebook", "Volver al cuaderno"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-            else if (!shown) Button({ shown = true }, m) { Text(t("Voir le sens", "Show meaning", "Ver el significado"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            else if (drill == Drill.FILL) Button({ Carnet.answer(note.id, right); next(right) }, m, enabled = picked != null, colors = ButtonDefaults.buttonColors(disabledContainerColor = Tone.Azul, disabledContentColor = Tone.Sky)) { Text(if (picked == null) t("Choisis", "Choose", "Elige") else t("Continuer", "Continue", "Continuar"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            else if (!shown) Button({ shown = true }, m) { Text(if (drill == Drill.SAY) t("Voir la phrase", "Show the sentence", "Ver la frase") else t("Voir le sens", "Show the meaning", "Ver el significado"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
             else {
                 Button({ Carnet.answer(note.id, false); next(false) }, m, colors = ButtonDefaults.buttonColors(Tone.Azul, Tone.Porcelain)) { Text(t("À revoir", "Not yet", "Aún no"), fontSize = 18.sp) }
                 Button({ Carnet.answer(note.id, true); next(true) }, m) { Text(t("Je savais", "I knew it", "Lo sabía"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }

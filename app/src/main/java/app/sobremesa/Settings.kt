@@ -43,7 +43,7 @@ data class Prefs(
     val voice: Boolean = false,
     val showSpanish: Boolean = false,
     /** Tell the voices apart, from the next time it listens. */
-    val voices: Boolean = true,
+    val voices: Boolean = false,
     /** Who recognises the speech, then who writes, with one key each. */
     val earKey: String = "",
     val host: Host = Host.entries[0],
@@ -52,7 +52,8 @@ data class Prefs(
     val account: String = "",
     val from: Lang = if (Lang.phone == Lang.ES) Lang.EN else Lang.ES,
     val to: Lang = Lang.phone,
-    val learn: Boolean = false,
+    /** The app fills the notebook by itself. */
+    val collect: Boolean = true,
 ) {
     /** The chosen service first, then those that can take over. */
     val hosts get() = (listOf(host) + Host.entries).distinct().filter(::has)
@@ -82,7 +83,7 @@ object Settings {
             direct = sp.getBoolean("direct", d.direct),
             voice = sp.getBoolean("voice", d.voice),
             showSpanish = sp.getBoolean("spanish", d.showSpanish),
-            voices = sp.getBoolean("voices", d.voices),
+            voices = sp.getBoolean("apart", d.voices), // In 1.4 another name, and on without asking.
             earKey = sp.getString("key-ear", "")!!,
             account = sp.getString("account", "")!!,
             host = Host.entries.find { it.name == sp.getString("host", "") } ?: if (sp.getString("key", "").isNullOrEmpty()) d.host else Host.GEMINI,
@@ -90,7 +91,7 @@ object Settings {
             keys = Host.entries.associateWith { sp.getString("key-${it.name}", if (it == Host.GEMINI) sp.getString("key", "") else "")!! }.filterValues { it.isNotEmpty() },
             from = Lang.entries.find { it.name == sp.getString("from", "") } ?: d.from,
             to = Lang.entries.find { it.name == sp.getString("to", "") } ?: d.to,
-            learn = sp.getBoolean("learn", d.learn),
+            collect = sp.getBoolean("collect", d.collect),
         )
         // Changing the language of the app later must not change the one people read.
         if (!sp.contains("to") || sp.contains("key")) update { it }
@@ -99,8 +100,8 @@ object Settings {
     fun update(f: (Prefs) -> Prefs) {
         val p = f(flow.value)
         flow.value = p
-        sp.edit().remove("key").putString("name", p.name).putString("detail", p.detail.name)
-            .putString("pace", p.pace.name).putBoolean("direct", p.direct).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish).putBoolean("voices", p.voices)
-            .putString("key-ear", p.earKey).putString("account", p.account).putString("host", p.host.name).apply { Host.entries.forEach { putString("key-${it.name}", p.keys[it].orEmpty()) } }.putString("from", p.from.name).putString("to", p.to.name).putBoolean("learn", p.learn).apply()
+        sp.edit().remove("key").remove("voices").remove("learn").putString("name", p.name).putString("detail", p.detail.name)
+            .putString("pace", p.pace.name).putBoolean("direct", p.direct).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish).putBoolean("apart", p.voices)
+            .putString("key-ear", p.earKey).putString("account", p.account).putString("host", p.host.name).apply { Host.entries.forEach { putString("key-${it.name}", p.keys[it].orEmpty()) } }.putString("from", p.from.name).putString("to", p.to.name).putBoolean("collect", p.collect).apply()
     }
 }

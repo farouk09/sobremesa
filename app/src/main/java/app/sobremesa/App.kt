@@ -10,7 +10,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Settings.init(this)
-        Carnet.init(this); Dico.load(this)
+        Carnet.init(this); Dinners.init(this); Dico.load(this)
         // Until 1.2 the app kept more than 3 GB of models on the phone, and the traces of the engine that ran them.
         thread(priority = Thread.MIN_PRIORITY) { runCatching {
             File(getExternalFilesDir(null) ?: filesDir, "models").deleteRecursively(); File(filesDir, "models").deleteRecursively()

@@ -24,7 +24,7 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /** A summary, or in live mode one sentence: [waiting] until its translation arrives, empty if it never does. */
-data class Card(val id: Long, val time: Long, val text: String, val forYou: Boolean, val original: String, val from: Lang, val to: Lang, val words: List<Found> = emptyList(),
+data class Card(val id: Long, val time: Long, val text: String, val forYou: Boolean, val original: String, val from: Lang, val to: Lang,
     val direct: Boolean = false, val waiting: Boolean = false)
 
 enum class Phase { OFF, LOADING, ON, STOPPING }
@@ -102,6 +102,8 @@ class ListenService : Service() {
         val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
         val flow = Flow(prefs0.pace) // Also the lock for itself.
         val lines = LinkedBlockingDeque<Card>()
+        val picker = Picker()
+        Dinners.begin()
         fun now() = System.nanoTime() / 1e9
         fun debug(s: String) { if (BuildConfig.DEBUG) Log.i(TAG, s) }
         summariseNow = false
@@ -112,7 +114,7 @@ class ListenService : Service() {
         fun line(text: String) {
             if (text.none { it.isLetter() }) return
             val p = Settings.prefs.value
-            val card = Card(System.nanoTime(), System.currentTimeMillis(), "", Words.mentions(Voices.plain(text), p.name), Voices.script(text), p.from, p.to, direct = true, waiting = true)
+            val card = Card(System.nanoTime(), System.currentTimeMillis(), "", Words.calls(Voices.plain(text), p.name), Voices.script(text), p.from, p.to, direct = true, waiting = true)
             cards.update { (it + card).takeLast(KEEP) }
             lines += card
             while (lines.size > 12) { val old = lines.poll() ?: break; cards.update { l -> l.map { if (it.id == old.id) it.copy(waiting = false) else it } } }
@@ -151,23 +153,26 @@ class ListenService : Service() {
             val text = Voices.script(passage)
             val p = Settings.prefs.value
             val id = System.nanoTime()
+            // The writer only learns the first name when somebody said it.
+            val called = Words.mentions(Voices.plain(text), p.name)
             val before = seen?.takeIf { now() - seenAt < FORGET }
             fun show(v: Verdict.Say) {
                 val card = Card(id, System.currentTimeMillis(), v.text, v.forYou, text, p.from, p.to)
                 cards.update { l -> if (l.any { it.id == id }) l.map { if (it.id == id) card.copy(time = it.time) else it } else (l + card).takeLast(KEEP) }
             }
             val t0 = System.nanoTime()
-            val raw = try { b.sum(text, before, p.brief.copy(voices = prefs0.voices), p) { part -> Prompt.shown(part, p.name.trim())?.let(::show) } }
+            val raw = try { b.sum(text, before, p.brief.copy(name = if (called) p.name else "", voices = prefs0.voices), p) { part -> Prompt.shown(part, called)?.let(::show) } }
                 catch (t: Throwable) { cards.update { l -> l.filter { it.id != id } }; throw t }
             val ms = (System.nanoTime() - t0) / 1_000_000
             debug("summary words=${Words.count(text)} first=${b.first}ms in ${ms}ms (${b.where}) before=${before != null}: $text > $raw")
             live.update { works(it).copy(stats = t("Résumé", "Summary", "Resumen") + " : ${"%.1f".format(b.first / 1000f)} s, ${"%.1f".format(ms / 1000f)} s (${b.where})") }
-            val v = Prompt.parse(raw, p.name.trim())
+            picker.add(Voices.plain(text), p)
+            val v = Prompt.parse(raw, called)
             if (v !is Verdict.Say) { cards.update { l -> l.filter { it.id != id } }; return }
             show(v)
             seen = v.text; seenAt = now()
+            Dinners.saveSoon()
             if (Settings.prefs.value.voice) voice.say(if (v.forYou) "${p.to.calling} ${v.text}" else v.text)
-            if (Settings.prefs.value.learn) addWords(id)
         }
 
         fun translate() {
@@ -183,6 +188,7 @@ class ListenService : Service() {
             val ms = (System.nanoTime() - t0) / 1_000_000
             debug("direct lines=${batch.size} first=${b.first}ms in ${ms}ms (${b.where}), waiting=${lines.size}: ${one.original} > $text")
             show(text, false)
+            Dinners.saveSoon(); picker.add(Voices.plain(one.original), p)
             live.update { works(it).copy(stats = t("Traduction", "Translation", "Traducción") + " : ${"%.1f".format(b.first / 1000f)} s, ${"%.1f".format(ms / 1000f)} s (${b.where})") }
             if (text.isNotEmpty() && Settings.prefs.value.voice) voice.say(Voices.plain(text))
         }
@@ -266,16 +272,29 @@ class ListenService : Service() {
                 while (lines.isNotEmpty()) translate()
             } catch (_: InterruptedException) {
             } catch (t: Throwable) { Log.e(TAG, "last", t); if (dead == null) complain(t("Le dernier résumé a échoué : ${t.message}", "The last summary failed: ${t.message}", "El último resumen ha fallado: ${t.message}")) }
+            picker.finish(Settings.prefs.value)
+            nameDinner(b)
             dead?.let { throw SettingsError(it) }
         } finally {
             listening = false
             brain = null
             ear.close()
             b.close()
+            picker.close()
+            Dinners.save()
             voice.close()
             if (work.isAlive) work.join(5_000)
             cards.update { l -> if (l.none { it.waiting }) l else l.map { it.copy(waiting = false) } }
         }
+    }
+
+    /** A title to find it again. Nothing depends on it, so a failure stays silent. */
+    private fun nameDinner(b: OnlineBrain) {
+        val p = Settings.prefs.value
+        val said = cards.value.map { Voices.plain(it.text) }.filter { it.isNotEmpty() }
+        val id = Dinners.now.value.id
+        if (said.size < 2) return
+        runCatching { Prompt.parseTitle(b.plain(Prompt.title(said, p.to), p)).takeIf { it.isNotEmpty() }?.let { Dinners.name(id, it) } }.onFailure { Log.w(TAG, "title", it) }
     }
 
     private fun note(): Notification {
@@ -293,7 +312,7 @@ class ListenService : Service() {
         const val STOP = "stop"
         const val RATE = 16000
         const val BLOCK = 512
-        private const val KEEP = 1000
+        private const val KEEP = 3000
         /** Debug only: a server on the computer in place of the real ones, or another recogniser. */
         var earUrl: String? = null
         var hostUrl: String? = null
@@ -308,17 +327,6 @@ class ListenService : Service() {
         val cards = MutableStateFlow<List<Card>>(emptyList())
         @Volatile var summariseNow = false
 
-        /** Adds the useful words under a summary that is already on screen. */
-        fun addWords(id: Long) {
-            val d = Dico.ready ?: return
-            val card = cards.value.find { it.id == id && it.words.isEmpty() && it.from == Lang.ES && it.to == Lang.FR } ?: return
-            val found = d.teach(Voices.plain(card.original), Carnet::skip)
-            Carnet.offered(found)
-            if (BuildConfig.DEBUG) Log.i(TAG, "words: " + found.joinToString { "${it.form} > ${it.word.withArticle} = ${it.word.fr}" })
-            cards.update { l -> l.map { if (it.id == id) it.copy(words = found) else it } }
-        }
-        /** The user knows this word: stop showing it. */
-        fun forget(w: Word) = cards.update { l -> l.map { c -> if (c.words.any { it.word.key == w.key }) c.copy(words = c.words.filter { it.word.key != w.key }) else c } }
         fun start(c: Context, wav: String? = null) = c.startForegroundService(Intent(c, ListenService::class.java).putExtra("wav", wav))
         fun stop(c: Context) { c.startService(Intent(c, ListenService::class.java).setAction(STOP)) }
     }

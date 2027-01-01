@@ -12,9 +12,10 @@ import java.util.Locale
  */
 enum class Lang(
     val prompt: String, val locale: Locale, val calling: String,
-    val friend: String, val heard: List<String>, val told: Told,
+    val about: About, val heard: List<String>, val told: Told,
 ) {
-    ES("espagnol", Locale.forLanguageTag("es-ES"), "Te hablan a ti.", "Oye, amigo,", listOf(
+    ES("espagnol", Locale.forLanguageTag("es-ES"), "Te hablan a ti.", About("Ayer fui al mercado con %s y compramos pescado para el domingo.",
+        "Alguien fue ayer al mercado con %s y compraron pescado para el domingo."), listOf(
         "Tráeme un vaso, porfa. Voy. ¿Más ensalada? No, gracias, estoy llena.",
         "No sabéis lo que me pasó en el aeropuerto. Llego al control, abro la maleta y entonces el guardia me mira y",
         "Ayer se me rompió el coche en la autopista. ¿Otra vez? Sí, tuve que esperar dos horas a la gruga, y al final la reparación son cuatrocientos euros. Vende ya ese coche, hombre.",
@@ -26,7 +27,8 @@ enum class Lang(
             "te preguntan si has dormido bien y si quieres ir mañana al mercado a las 9.",
             "Marta empieza en el hospital de Cádiz el 3 de febrero y vende su casa por 200 000 €.",
             "Marta, la hermana de alguien, ha conseguido trabajo en el hospital de Cádiz y empieza el 3 de febrero. Vende su casa por 200 000 € y le pagan la mudanza.")),
-    EN("anglais", Locale.UK, "They are talking to you.", "Hey, mate,", listOf(
+    EN("anglais", Locale.UK, "They are talking to you.", About("Yesterday I went to the market with %s and we bought fish for Sunday.",
+        "Someone went to the market with %s yesterday, and they bought fish for Sunday."), listOf(
         "Get me a glass, please. Coming. More salad? No thanks, I'm full.",
         "You won't believe what happened to me at the airport. I get to security, I open my suitcase and then the guard looks at me and",
         "My car broke down on the motorway yesterday. Again? Yes, I had to wait two hours for the toe truck, and in the end the repair is four hundred euros. Just sell that car, man.",
@@ -38,7 +40,8 @@ enum class Lang(
             "they are asking if you slept well, and if you want to come to the market tomorrow at 9.",
             "Marta starts at the hospital in Cadiz on 3 February and is selling her house for €200,000.",
             "Marta, someone's sister, got a job at the hospital in Cadiz and starts on 3 February. She is selling her house for €200,000, and the move is being paid for her.")),
-    FR("français", Locale.FRANCE, "On te parle.", "Dis, l'ami,", listOf(
+    FR("français", Locale.FRANCE, "On te parle.", About("Hier je suis allé au marché avec %s et on a acheté du poisson pour dimanche.",
+        "Quelqu'un est allé au marché avec %s hier, et ils ont acheté du poisson pour dimanche."), listOf(
         "Apporte-moi un verre, s'il te plaît. J'arrive. Encore de la salade ? Non merci, je n'ai plus faim.",
         "Vous ne savez pas ce qui m'est arrivé à l'aéroport. J'arrive au contrôle, j'ouvre ma valise et là le garde me regarde et",
         "Hier je suis tombé en panne sur l'autoroute. Encore ? Oui, j'ai attendu la des panneuses pendant deux heures, et au final la réparation c'est quatre cents euros. Mais vends-la, cette voiture.",
@@ -50,7 +53,8 @@ enum class Lang(
             "on te demande si tu as bien dormi, et si tu veux venir au marché demain à 9 h.",
             "Marta commence à l'hôpital de Cadix le 3 février et vend sa maison 200 000 €.",
             "Marta, la sœur de quelqu'un, est embauchée à l'hôpital de Cadix et commence le 3 février. Elle vend sa maison 200 000 €, et on lui paie le déménagement.")),
-    DE("allemand", Locale.GERMANY, "Man spricht mit dir.", "Du, mein Freund,", listOf(
+    DE("allemand", Locale.GERMANY, "Man spricht mit dir.", About("Gestern war ich mit %s auf dem Markt und wir haben Fisch für Sonntag gekauft.",
+        "Jemand war gestern mit %s auf dem Markt, und sie haben Fisch für Sonntag gekauft."), listOf(
         "Bring mir bitte ein Glas. Komme schon. Noch Salat? Nein danke, ich bin satt.",
         "Ihr glaubt nicht, was mir am Flughafen passiert ist. Ich komme zur Kontrolle, mache den Koffer auf und dann schaut mich der Beamte an und",
         "Gestern ist mein Auto auf der Autobahn liegen geblieben. Schon wieder? Ja, ich musste zwei Stunden auf den Abschlepp Wagen warten, und am Ende kostet die Reparatur vierhundert Euro. Verkauf das Auto doch endlich.",
@@ -62,7 +66,8 @@ enum class Lang(
             "man fragt dich, ob du gut geschlafen hast und ob du morgen um 9 Uhr mit auf den Markt kommen willst.",
             "Marta fängt am 3. Februar im Krankenhaus in Cádiz an und verkauft ihr Haus für 200.000 €.",
             "Marta, die Schwester von jemandem, hat eine Stelle im Krankenhaus in Cádiz bekommen und fängt am 3. Februar an. Sie verkauft ihr Haus für 200.000 €, und der Umzug wird ihr bezahlt.")),
-    IT("italien", Locale.ITALY, "Stanno parlando con te.", "Ehi, amico,", listOf(
+    IT("italien", Locale.ITALY, "Stanno parlando con te.", About("Ieri sono andato al mercato con %s e abbiamo comprato il pesce per domenica.",
+        "Qualcuno è andato ieri al mercato con %s, e hanno comprato il pesce per domenica."), listOf(
         "Portami un bicchiere, per favore. Arrivo. Ancora insalata? No grazie, sono piena.",
         "Non sapete cosa mi è successo all'aeroporto. Arrivo al controllo, apro la valigia e a quel punto la guardia mi guarda e",
         "Ieri mi si è rotta la macchina in autostrada. Di nuovo? Sì, ho dovuto aspettare due ore il carro a trezzi, e alla fine la riparazione sono quattrocento euro. Ma vendila, quella macchina.",
@@ -74,7 +79,8 @@ enum class Lang(
             "ti chiedono se hai dormito bene e se vuoi andare al mercato domani alle 9.",
             "Marta comincia all'ospedale di Cadice il 3 febbraio e vende la casa a 200.000 €.",
             "Marta, la sorella di qualcuno, è stata assunta all'ospedale di Cadice e comincia il 3 febbraio. Vende la casa a 200.000 € e le pagano il trasloco.")),
-    PT("portugais", Locale.forLanguageTag("pt-PT"), "Estão a falar contigo.", "Olha, amigo,", listOf(
+    PT("portugais", Locale.forLanguageTag("pt-PT"), "Estão a falar contigo.", About("Ontem fui ao mercado com %s e comprámos peixe para domingo.",
+        "Alguém foi ontem ao mercado com %s, e compraram peixe para domingo."), listOf(
         "Traz-me um copo, por favor. Já vou. Mais salada? Não, obrigada, estou cheia.",
         "Não sabem o que me aconteceu no aeroporto. Chego ao controlo, abro a mala e então o guarda olha para mim e",
         "Ontem o meu carro avariou na autoestrada. Outra vez? Sim, tive de esperar duas horas pelo rebo que, e no fim a reparação são quatrocentos euros. Vende lá esse carro.",
@@ -86,7 +92,8 @@ enum class Lang(
             "perguntam-te se dormiste bem e se queres ir ao mercado amanhã às 9 h.",
             "A Marta começa no hospital de Cádis a 3 de fevereiro e vende a casa por 200 000 €.",
             "A Marta, irmã de alguém, foi contratada pelo hospital de Cádis e começa a 3 de fevereiro. Vende a casa por 200 000 € e pagam-lhe a mudança.")),
-    NL("néerlandais", Locale.forLanguageTag("nl-NL"), "Ze praten tegen jou.", "Hé, vriend,", listOf(
+    NL("néerlandais", Locale.forLanguageTag("nl-NL"), "Ze praten tegen jou.", About("Gisteren ben ik met %s naar de markt geweest en we hebben vis gekocht voor zondag.",
+        "Iemand is gisteren met %s naar de markt geweest, en ze hebben vis gekocht voor zondag."), listOf(
         "Breng me even een glas, alsjeblieft. Ik kom. Nog wat salade? Nee dank je, ik zit vol.",
         "Jullie geloven nooit wat me op het vliegveld is overkomen. Ik kom bij de controle, doe mijn koffer open en dan kijkt die bewaker me aan en",
         "Gisteren kreeg ik autopech op de snelweg. Alweer? Ja, ik moest twee uur op de take wagen wachten, en uiteindelijk kost de reparatie vierhonderd euro. Verkoop die auto nou eens.",
@@ -106,6 +113,9 @@ enum class Lang(
         /** The language of the phone when it is one of ours, else English. */
         val phone get() = entries.find { it.locale.language == Locale.getDefault().language } ?: EN
     }
+
+    /** Somebody talks about the guest, whose first name replaces %s, but not to them. */
+    class About(val heard: String, val told: String)
 
     /** Model answers for the third, fourth and fifth examples; the others are RIEN and ATTENDRE. */
     class Told(val carShort: String, val car: String, val you: String, val jobShort: String, val job: String)
