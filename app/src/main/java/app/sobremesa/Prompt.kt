@@ -42,6 +42,7 @@ Devine d'abord, sans l'écrire, ce que les gens ont vraiment dit : un mot absurd
 - Même histoire que « Déjà lu » : raconte la suite, sans répéter. Autre sujet : oublie « Déjà lu ».
 - Histoire pas finie : dis ce qu'on sait déjà, sans signaler qu'il manque la fin.
 - Ceux qui parlent ne sont pas $name : donne leur prénom s'il est cité, sinon « quelqu'un », en $to.
+- Ne confonds pas qui raconte (« je ») et de qui on parle (« il », « elle ») : dans « il dit que c'est à moi de payer », c'est la personne qui raconte qui devrait payer. Si tu hésites, dis le fait sans dire qui.
 - Commence par « Pour toi : » seulement si on s'adresse à $name ou si on parle de lui ou d'elle.
 - Écris seulement RIEN si le passage est une banalité de table, incompréhensible, ou déjà lu.
 Aucun commentaire. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
