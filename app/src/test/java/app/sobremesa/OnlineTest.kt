@@ -22,7 +22,7 @@ class OnlineTest {
         val f = Flow(Pace.BALANCED)
         f.partial(0, words(5), 1.0); f.final(0, words(12), 4.0)
         assertEquals(Flow.Step.Nothing, f.poll(4.5))
-        assertEquals(12, SummaryGate.countWords(taken(f.poll(5.1))))
+        assertEquals(12, Words.count(taken(f.poll(5.1))))
         assertEquals(Flow.Step.Nothing, f.poll(60.0))
     }
 
@@ -45,7 +45,7 @@ class OnlineTest {
         assertEquals(Flow.Step.Cut, f.poll(15.0))
         assertEquals(Flow.Step.Nothing, f.poll(15.5))
         f.final(0, words(31), 15.6)
-        assertEquals(31, SummaryGate.countWords(taken(f.poll(15.7))))
+        assertEquals(31, Words.count(taken(f.poll(15.7))))
     }
 
     @Test fun withoutAnAnswerTheUnfinishedTextIsUsedOnce() {
@@ -77,7 +77,7 @@ class OnlineTest {
         f.final(1, "y luego se fue", 4.0)
         assertEquals("$t y luego se fue", taken(f.poll(5.1)))
         repeat(20) { f.giveBack(words(100), it.toDouble()) }
-        assertEquals(SummaryGate.MAX_WORDS, f.words)
+        assertEquals(Flow.MAX_WORDS, f.words)
     }
 
     @Test fun liveModeCutsLongSentences() {
@@ -98,7 +98,7 @@ class OnlineTest {
 
     @Test fun thePromptCarriesOnlyTheLastSummary() {
         val b = Brief("Farouk", Detail.NORMAL, Lang.ES, Lang.FR)
-        assertFalse("ATTENDRE" in Prompt.online(b) || Prompt.onlineExamples(b).any { "ATTENDRE" in it.second })
+        assertFalse(Prompt.examples(b).any { "Déjà lu" in it.first })
         assertTrue(Prompt.passage("hola", "Antonio dort.").startsWith("Déjà lu :\nAntonio dort."))
         assertFalse("Déjà lu" in Prompt.passage("hola", null))
     }
@@ -189,7 +189,7 @@ class OnlineTest {
 
     private fun sse(vararg parts: String) = MockResponse.Builder().addHeader("Content-Type", "text/event-stream")
         .body(parts.joinToString("") { "data: " + JSONObject().put("choices", org.json.JSONArray().put(JSONObject().put("delta", JSONObject().put("content", it)))) + "\n\n" } + "data: {\"choices\":[]}\n\ndata: [DONE]\n\n").build()
-    private val p = Prefs(name = "Farouk", engine = Engine.CLOUD, from = Lang.ES, to = Lang.FR, host = Host.entries[0], keys = mapOf(Host.entries[0] to "a", Host.entries[1] to "b"), account = "x")
+    private val p = Prefs(name = "Farouk", from = Lang.ES, to = Lang.FR, host = Host.entries[0], keys = mapOf(Host.entries[0] to "a", Host.entries[1] to "b"), account = "x")
 
     @Test fun theAnswerIsShownWhileItIsWritten() {
         var body = ""

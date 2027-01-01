@@ -4,143 +4,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LogicTest {
-    private fun words(n: Int) = List(n) { "palabra" }.joinToString(" ")
-
-    @Test fun waitsWhileSomeoneSpeaks() {
-        val g = SummaryGate(); g.onSpeech(words(30), 0.0, 10.0)
-        assertNull(g.poll(15.0, speaking = true))
-        assertNull(g.poll(11.0, speaking = false))
-        val ask = g.poll(11.9, speaking = false)
-        assertNotNull(ask); assertFalse(ask!!.forced); assertEquals(0, g.words)
-    }
-
-    @Test fun shortRemarkWaitsForLongSilence() {
-        val g = SummaryGate(); g.onSpeech("Pásame el pan", 0.0, 1.0)
-        assertNull(g.poll(4.0, false))
-        assertTrue(g.poll(7.1, false)!!.forced)
-    }
-
-    @Test fun nonStopTalkIsCapped() {
-        val g = SummaryGate(); g.onSpeech(words(79), 0.0, 20.0)
-        assertNull(g.poll(20.0, true))
-        g.onSpeech("más", 20.0, 21.0)
-        val soft = g.poll(21.0, true)!!
-        assertFalse(soft.forced)
-        g.giveBack(soft)
-        assertNull(g.poll(22.0, true))
-        g.onSpeech(words(60), 22.0, 45.0)
-        assertTrue(g.poll(45.0, true)!!.forced)
-        g.onSpeech(words(20), 50.0, 116.0)
-        assertTrue(g.poll(116.0, true)!!.forced)
-    }
-
-    @Test fun unfinishedStoryGetsOneLastForcedRequestIfTheTableGoesQuiet() {
-        val g = SummaryGate(); g.onSpeech(words(15), 0.0, 5.0)
-        g.giveBack(g.poll(7.0, false)!!)
-        assertNull(g.poll(9.0, false))
-        val last = g.poll(11.1, false)!!
-        assertTrue(last.forced)
-        g.giveBack(last)
-        assertNull(g.poll(60.0, false))
-        g.onSpeech("y se cayó", 61.0, 62.0)
-        assertEquals(18, SummaryGate.countWords(g.poll(64.0, false)!!.text))
-    }
-
-    @Test fun beingCalledByNameIsAnsweredFast() {
-        val g = SummaryGate(); g.onSpeech("Farouk, ¿quieres más paella?", 0.0, 2.0, SummaryGate.mentions("Farouk, ¿quieres más paella?", "Farouk"))
-        assertNotNull(g.poll(2.9, false))
-        assertTrue(SummaryGate.mentions("oye Faruk ven", "Farouk"))
-        assertFalse(SummaryGate.mentions("quiero más paella por favor", "Farouk"))
-        assertFalse(SummaryGate.mentions("hola", ""))
-    }
-
-    @Test fun theFastPaceNeverWaitsForTheEnd() {
-        val g = SummaryGate(Pace.FAST); g.onSpeech(words(9), 0.0, 4.0)
-        assertNull(g.poll(4.5, false))
-        assertTrue(g.poll(4.9, false)!!.forced)
-        g.onSpeech(words(20), 10.0, 19.0); assertNull(g.poll(19.0, true))
-        g.onSpeech(words(9), 19.0, 25.0); assertTrue(g.poll(25.0, true)!!.forced)
-        g.onSpeech("Pásame el pan", 30.0, 31.0); assertNull(g.poll(33.0, false)); assertNotNull(g.poll(34.1, false))
-    }
-
-    @Test fun thePaceCanChangeWhileListening() {
-        val g = SummaryGate(Pace.PATIENT); g.onSpeech(words(30), 0.0, 36.0)
-        assertNull(g.poll(36.0, true))
-        g.pace = Pace.BALANCED
-        assertTrue(g.poll(36.0, true)!!.forced)
-    }
-
-    private fun said(s: String) = s.split(' ').mapIndexed { i, w -> Said(w, i * .4f) }
-
-    @Test fun joinsThePiecesOfWords() {
-        val w = Direct.words(arrayOf(" L", "la", "mé", " a", " los", " bom", "beros", "."), FloatArray(8) { it * .1f })
-        assertEquals("Llamé a los bomberos.", Direct.text(w)); assertEquals(.5f, w[3].start, .001f)
-        assertEquals("Hola Ana", Direct.text(Direct.words(arrayOf("▁Ho", "la", "▁", "Ana"), FloatArray(4))))
-    }
-
-    @Test fun aSentenceIsSettledOnceReadTwiceAndFollowed() {
-        val a = said("Salimos a las diez de la mañana."); val b = said("Salimos a las 10 de la mañana. Hay que llevar")
-        assertEquals("nothing follows yet", 0, Direct.settled(a, a, 4.0))
-        assertEquals(7, Direct.settled(a, b, 5.0))
-        assertEquals("first reading", 0, Direct.settled(emptyList(), b, 5.0))
-        assertEquals("too old to change", 4, Direct.settled(said("Tiene para"), said("¿Quién paga la cuenta? Pues él dice que la tengo que pagar"), 5.0))
-        assertEquals("still changing", 0, Direct.settled(said("Salimos a las once"), said("Salimos a las diez y media. Hay que llevar"), 5.0))
-    }
-
-    @Test fun aFullStopDoesNotAlwaysEndASentence() {
-        for (x in listOf("Wir fahren am 3. Februar nach Cádiz mit", "Ayer vi al Sr. García en la plaza", "J'ai vu M. Dupont au marché ce matin")) assertEquals(x, 0, Direct.settled(said(x), said(x), 5.0, Lang.DE))
-        val y = said("Trabajo hasta las 2. Voy después en coche"); assertEquals(4, Direct.settled(y, y, 5.0))
-        val z = said("Son 600. Vale, muy bien"); assertEquals(2, Direct.settled(z, z, 5.0))
-    }
-
-    @Test fun nonStopTalkIsCutAnyway() {
-        val s = said("y entonces llego a casa cargada con la compra, y veo que hay agua por toda la escalera y subo")
-        assertEquals(0, Direct.settled(s, s, 8.0))
-        assertEquals(9, Direct.settled(s, s, 9.5))
-        val t = said("y entonces llego a casa cargada con la compra y veo que hay agua")
-        assertEquals(0, Direct.settled(t, t, 9.5)); assertEquals(t.size - 2, Direct.settled(t, t, 13.5))
-    }
-
-    @Test fun noticesASentenceThatWasOnlyCopied() {
-        val es = "Bueno, no os he contado lo que me pasó el martes con el vecino del tercero."
-        assertTrue(Direct.copied(es, "Eh bien, no os he contado lo que me pasó el martes con el vecino del tercero."))
-        assertFalse(Direct.copied(es, "Bon, je ne vous ai pas raconté ce qui m'est arrivé mardi avec le voisin du troisième."))
-        assertFalse(Direct.copied("No, no, no, no, no.", "No, no, no, no, no."))
-        assertFalse(Direct.copied("Son 600 euros.", "C'est 600 euros."))
-        assertFalse(Direct.copied("Eu reservo mesa para oito pessoas", "Yo reservo mesa para ocho personas"))
-    }
-
-    @Test fun anUtteranceForgetsWhatIsSettled() {
-        val u = Utterance(listOf(FloatArray(3) { it.toFloat() })); u.add(FloatArray(2) { 3f + it }); u.drop(2)
-        assertArrayEquals(floatArrayOf(2f, 3f, 4f), u.samples(), 0f)
-        u.drop(99); u.add(floatArrayOf(7f)); assertArrayEquals(floatArrayOf(7f), u.samples(), 0f)
+    @Test fun noticesAFirstNameEvenMisspelt() {
+        assertTrue(Words.mentions("Farouk, ¿quieres más paella?", "Farouk"))
+        assertTrue(Words.mentions("oye Faruk ven", "Farouk"))
+        assertFalse(Words.mentions("quiero más paella por favor", "Farouk"))
+        assertFalse(Words.mentions("hola", ""))
     }
 
     @Test fun liveExamplesAreTranslations() {
         val b = Brief("Farouk", Detail.NORMAL, Lang.ES, Lang.FR, direct = true)
         assertEquals(4, Prompt.examples(b).size); assertTrue(Prompt.examples(b).last().second.startsWith("Passe-moi le sel"))
-        assertFalse("RIEN" in Prompt.system(b) || "ATTENDRE" in Prompt.system(b))
-    }
-
-    @Test fun repeatedFailuresDoNotGrowForever() {
-        val g = SummaryGate()
-        repeat(20) { i -> g.onSpeech(words(100), i * 50.0, i * 50.0 + 40); g.giveBack(g.takeNow()!!) }
-        assertEquals(SummaryGate.MAX_WORDS, g.words)
-    }
-
-    @Test fun speechArrivingDuringTheRequestIsNotLost() {
-        val g = SummaryGate(); g.onSpeech(words(15), 0.0, 5.0)
-        val ask = g.poll(7.0, false)!!
-        g.onSpeech("final", 7.0, 8.0)
-        g.giveBack(ask)
-        assertTrue(g.poll(10.0, false)!!.text.endsWith("final"))
+        assertFalse("RIEN" in Prompt.system(b))
     }
 
     @Test fun parsesModelAnswers() {
         assertEquals(Verdict.Nothing, Prompt.parse(" RIEN.\n"))
         assertEquals(Verdict.Nothing, Prompt.parse(""))
         assertEquals(Verdict.Nothing, Prompt.parse("RIEN (ils parlent seulement du pain, du vin et du dessert)"))
-        assertEquals(Verdict.Wait, Prompt.parse("ATTENDRE"))
         assertEquals(Verdict.Say("Ça coûte 3.500 euros. Marta part lundi.", false), Prompt.parse("Ça coûte 3.500 euros. Marta part lundi. Il faut apporter les vend"))
         assertTrue(Prompt.parse("Rien de grave pour Papa, il va bien.") is Verdict.Say)
         assertTrue(Prompt.parse("Attendre le bus a pris deux heures à Marta.") is Verdict.Say)
@@ -180,14 +60,6 @@ class LogicTest {
         assertEquals(listOf("tengo", "tienes", "tiene", "tenemos", "tenéis", "tienen"), dico.conjugation("tener")!!["p"])
         assertEquals(listOf("fui", "fuiste", "fue", "fuimos", "fuisteis", "fueron"), dico.conjugation("ir")!!["s"])
         assertEquals("subjonctif présent", Reading.TENSES[dico.conjugation("salir")!!.entries.first { it.value[0] == "salga" }.key])
-    }
-
-    @Test fun aFailedRequestIsTriedAgainInSilence() {
-        val g = SummaryGate()
-        g.onSpeech("el sábado vamos a la playa de Bolonia y salimos a las diez de la mañana", 0.0, 5.0)
-        val ask = g.poll(12.0, false)!!
-        g.giveBack(ask); assertNull(g.poll(30.0, false))
-        g.giveBack(ask, failed = true); assertNotNull(g.poll(31.0, false))
     }
 
     @Test fun setPhrasesNeedTheirContext() {
@@ -246,7 +118,7 @@ class LogicTest {
         val out = System.getenv("PROMPTS_OUT") ?: return
         fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
         java.io.File(out).writeText(Lang.entries.flatMap { f -> Lang.entries.map { t -> Brief("Farouk", Detail.NORMAL, f, t, System.getenv("PROMPTS_DIRECT") != null) } }.joinToString(",\n", "{", "}") { b ->
-            q("${b.from}-${b.to}") + ":{\"system\":" + q(Prompt.system(b)) + ",\"online\":" + q(Prompt.online(b)) + ",\"examples\":[" + Prompt.examples(b).joinToString(",") { "[${q(it.first)},${q(it.second)}]" } + "]}"
+            q("${b.from}-${b.to}") + ":{\"system\":" + q(Prompt.system(b)) + ",\"examples\":[" + Prompt.examples(b).joinToString(",") { "[${q(it.first)},${q(it.second)}]" } + "]}"
         })
     }
 }

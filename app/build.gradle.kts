@@ -26,13 +26,13 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
-            ndk { abiFilters += "arm64-v8a" }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
         }
         debug {
-            ndk { abiFilters += "arm64-v8a" }
-            // Same key as the release, so that one can be installed over the other without losing the models.
+            // Same key as the release, so that one can be installed over the other without losing the notebook.
             if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -41,13 +41,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    packaging { jniLibs { useLegacyPackaging = true } }
     lint { checkReleaseBuilds = false }
 }
 
 dependencies {
-    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

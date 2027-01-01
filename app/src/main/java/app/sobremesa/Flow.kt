@@ -1,8 +1,8 @@
 package app.sobremesa
 
 /**
- * Decides when to sum up when the sound is recognised on the Internet: at a pause, at the end of a sentence,
- * and after [Pace.onlineMax] seconds even if nobody ever stops. Times are in seconds of a clock that never goes back.
+ * Decides when to sum up: at a pause, at the end of a sentence,
+ * and after [Pace.maxSec] seconds even if nobody ever stops. Times are in seconds of a clock that never goes back.
  */
 class Flow(var pace: Pace) {
     sealed interface Step {
@@ -23,9 +23,9 @@ class Flow(var pace: Pace) {
     /** A sentence already taken before it was final: its end comes too late. */
     private var gone = -1
 
-    val words get() = count(done) + SummaryGate.countWords(open)
+    val words get() = count(done) + Words.count(open)
     private val empty get() = done.isEmpty() && open.isEmpty()
-    private fun count(l: List<String>) = l.sumOf { SummaryGate.countWords(it) }
+    private fun count(l: List<String>) = l.sumOf { Words.count(it) }
 
     /** The sentence being said, still changing. */
     fun partial(turn: Int, text: String, now: Double) {
@@ -53,8 +53,8 @@ class Flow(var pace: Pace) {
         val age = now - since
         val quiet = now - last
         if (called && done.isNotEmpty()) return takeDone()
-        if (n >= MIN && (age >= pace.onlineMax || open.isEmpty() && (quiet >= pace.onlinePause || age >= .7 * pace.onlineMax))) return takeDone()
-        if (open.isNotEmpty() && (age >= pace.onlineMax && words >= MIN || quiet >= STUCK)) return cut(now)
+        if (n >= MIN && (age >= pace.maxSec || open.isEmpty() && (quiet >= pace.pauseSec || age >= .7 * pace.maxSec))) return takeDone()
+        if (open.isNotEmpty() && (age >= pace.maxSec && words >= MIN || quiet >= STUCK)) return cut(now)
         // « Gracias », then nothing: not worth a request.
         if (open.isEmpty() && quiet >= STUCK) done.clear()
         return Step.Nothing
@@ -88,13 +88,14 @@ class Flow(var pace: Pace) {
         if (empty) { since = now; last = now }
         val all = (text.split(' ') + done.flatMap { it.split(' ') }).filter { it.isNotEmpty() }
         done.clear()
-        done += all.takeLast(SummaryGate.MAX_WORDS).joinToString(" ")
+        done += all.takeLast(MAX_WORDS).joinToString(" ")
     }
 
-    private companion object {
-        const val MIN = 7
-        const val LINE = 8.0
-        const val STUCK = 8.0
-        const val PATIENCE = 1.2
+    companion object {
+        const val MAX_WORDS = 380
+        private const val MIN = 7
+        private const val LINE = 8.0
+        private const val STUCK = 8.0
+        private const val PATIENCE = 1.2
     }
 }

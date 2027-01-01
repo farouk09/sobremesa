@@ -61,9 +61,9 @@ fun Modifier.tablecloth(check: Dp = 26.dp) = drawBehind {
  * so you can see that the app is waiting for the end of the story. Its rim trembles with the voices.
  */
 @Composable
-fun Plate(fill: Float, level: Float, busy: Boolean, size: Dp, modifier: Modifier = Modifier, label: String? = null, onClick: (() -> Unit)? = null) {
+fun Plate(fill: Float, level: State<Float>, busy: Boolean, size: Dp, modifier: Modifier = Modifier, label: String? = null, onClick: (() -> Unit)? = null) {
     val full by animateFloatAsState(fill.coerceIn(0f, 1f), spring(dampingRatio = .6f, stiffness = 90f), label = "fill")
-    val sound by animateFloatAsState(sqrt(level.coerceIn(0f, 1f)), tween(120), label = "level")
+    val sound by animateFloatAsState(sqrt(level.value.coerceIn(0f, 1f)), tween(120), label = "level")
     val turn = if (busy) rememberInfiniteTransition(label = "busy").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "turn").value else 0f
     val tap = if (onClick != null) Modifier.clip(CircleShape).clickable(remember { MutableInteractionSource() }, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick) else Modifier
     Box(modifier.size(size), contentAlignment = Alignment.Center) {

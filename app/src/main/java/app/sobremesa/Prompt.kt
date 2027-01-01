@@ -10,7 +10,6 @@ enum class Detail(private val name_: () -> String, val rule: String, val maxToke
 
 sealed interface Verdict {
     data object Nothing : Verdict
-    data object Wait : Verdict
     data class Say(val text: String, val forYou: Boolean) : Verdict
 }
 
@@ -30,23 +29,6 @@ object Prompt {
 
     fun system(b: Brief): String {
         if (b.direct) return live(b)
-        val name = who(b.name)
-        val away = if (b.from == Lang.ES) " en Espagne" else ""
-        val quotes = if (b.to == Lang.FR) "écris « quelqu'un », « il », « elle » ou « on »" else "écris « quelqu'un », « il » ou « elle » en ${b.to.prompt}"
-        val only = if (b.to == Lang.FR) "" else "\nTout le résumé est en ${b.to.prompt}, sans aucun mot français ; seuls les codes RIEN, ATTENDRE et « Pour toi : » restent tels quels."
-        return """
-Tu résumes en ${b.to.prompt} une conversation de famille$away pour un invité, $name, qui ne parle pas ${b.from.prompt}. Tu reçois une transcription automatique : plusieurs personnes parlent, sans indication de qui dit quoi, et des mots sont mal entendus. Corrige-les d'après le contexte ou ignore-les.
-
-${rule(b.detail, b.to)} : l'essentiel, la chute de l'histoire, les dates, heures, lieux et montants. Reste exact : ne change ni les chiffres ni le sens, n'invente rien.
-Celui qui dit « ${ME[b.from]} » n'est jamais $name : $quotes. Garde les prénoms cités.
-N'écris « Pour toi : » que si on s'adresse directement à $name ou si on parle de lui.
-Si ce ne sont que des banalités de table (pain, vin, santé) ou du texte incompréhensible, écris seulement RIEN.
-Si une histoire vient de commencer et que la fin manque, écris seulement ATTENDRE.$only
-""".trim()
-    }
-
-    /** The large models on the Internet follow instructions, where the small one of the phone needs examples. */
-    fun online(b: Brief): String {
         val name = who(b.name)
         val from = b.from.prompt; val to = b.to.prompt
         return """
@@ -68,9 +50,6 @@ Aucun commentaire. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
 
     fun passage(text: String, before: String?) = (if (before.isNullOrBlank()) "" else "Déjà lu :\n$before\n\n") + "Nouveau passage :\n$text"
 
-    /** Three of the examples used on the phone: the free quota is counted in words. */
-    fun onlineExamples(b: Brief) = examples(b.copy(direct = false)).let { listOf(it[2], it[5], it[3]) }.map { passage(it.first, null) to it.second }
-
     /** What may be shown while the answer is being written: null as long as it could still be a code word. */
     fun shown(raw: String, name: String = ""): Verdict.Say? {
         val t = raw.trimStart(' ', '\n', '"', '«', '*')
@@ -79,21 +58,12 @@ Aucun commentaire. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
         return v.copy(text = v.text.removeSuffix("…").trimEnd()).takeIf { it.text.any(Char::isLetter) }
     }
 
-    private val ME = mapOf(Lang.ES to "yo", Lang.EN to "I", Lang.FR to "je", Lang.DE to "ich", Lang.IT to "io", Lang.PT to "eu", Lang.NL to "ik")
-
+    /** Few and short: the free quota is counted in words. */
     fun examples(b: Brief): List<Pair<String, String>> {
         if (b.direct) return listOf(0, 3, 1, 5).map { b.from.heard[it] to b.to.heard[it] }
         val h = b.from.heard; val t = b.to.told
-        val short = b.detail == Detail.SHORT
         val call = b.name.trim().takeIf { it.isNotEmpty() }?.plus(",") ?: b.from.friend
-        return listOf(
-            h[0] to "RIEN",
-            h[1] to "ATTENDRE",
-            h[2] to if (short) t.carShort else t.car,
-            "$call ${h[3]}" to "Pour toi : ${t.you}",
-            h[4] to if (short) t.jobShort else t.job,
-            h[5] to "RIEN",
-        )
+        return listOf(h[2] to if (b.detail == Detail.SHORT) t.carShort else t.car, h[5] to "RIEN", "$call ${h[3]}" to "Pour toi : ${t.you}").map { passage(it.first, null) to it.second }
     }
 
     /** Sentence by sentence, for someone who wants to learn from what was said. */
@@ -113,13 +83,9 @@ Tu es professeur de langue. Tu traduis du ${from.prompt} vers le ${to.prompt}, p
     fun sentences(text: String): List<String> = Regex("[^.!?…]+(?:[.!?…]+(?=\\s|$)|[.](?=\\d)[^.!?…]*)*[.!?…]*").findAll(text)
         .map { it.value.trim() }.filter { s -> s.any(Char::isLetter) }.toList()
 
-    fun user(ask: SummaryGate.Ask) =
-        ask.text + if (ask.forced) "\n[Fin de l'extrait : résume maintenant, sans ATTENDRE.]" else ""
-
     fun parse(raw: String, name: String = ""): Verdict {
         val t = raw.replace(Regex("[*_#`]"), "").trim().trim('"', '«', '»', ' ', '\n')
         if (t.none { it.isLetter() } || NOTHING.matches(t)) return Verdict.Nothing
-        if (WAIT.matches(t)) return Verdict.Wait
         val m = Regex("^pour toi\\s*:\\s*", RegexOption.IGNORE_CASE).find(t)
         val body = whole(if (m != null) t.substring(m.range.last + 1) else t)
         val forYou = m != null || t.contains("pour toi :", ignoreCase = true) || name.length >= 3 && Regex("\\b${Regex.escape(name)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)
@@ -135,5 +101,4 @@ Tu es professeur de langue. Tu traduis du ${from.prompt} vers le ${to.prompt}, p
 
     // Only the exact code words count: « Rien de grave pour Papa » is a real summary.
     private val NOTHING = Regex("RIEN\\s*([.!:(,;\\n-].*)?", RegexOption.DOT_MATCHES_ALL)
-    private val WAIT = Regex("ATTENDRE\\s*([.!:(,;\\n-].*)?", RegexOption.DOT_MATCHES_ALL)
 }

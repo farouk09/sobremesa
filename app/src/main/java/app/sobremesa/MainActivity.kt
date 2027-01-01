@@ -3,7 +3,6 @@ package app.sobremesa
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -81,19 +80,15 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("learn")?.let { v -> Settings.update { it.copy(learn = v == "on") } }
         i.getStringExtra("direct")?.let { v -> Settings.update { it.copy(direct = v == "on") } }
         i.getStringExtra("pace")?.let { v -> Settings.update { it.copy(pace = Pace.valueOf(v)) } }
-        if (i.hasExtra("fake")) ListenService.fake = true
         i.getStringExtra("earUrl")?.let { ListenService.earUrl = it }
         i.getStringExtra("hostUrl")?.let { ListenService.hostUrl = it }
         if (i.hasExtra("gain")) ListenService.mostGain = i.getIntExtra("gain", 1).toFloat()
         i.getStringExtra("earModel")?.let { ListenService.earModel = it }
-        i.getStringExtra("engine")?.let { v -> Settings.update { it.copy(engine = Engine.valueOf(v)) } }
         when (i.getStringExtra("do")) {
-            "download" -> startForegroundService(Intent(this, DownloadService::class.java))
             "listen" -> startListening()
-            "stress" -> ListenService.start(this, stress = 120)
             "stop" -> ListenService.stop(this)
             "now" -> ListenService.summariseNow = true
-            "translate" -> ListenService.cards.value.lastOrNull()?.let { Tutor.translate(this, it) }
+            "translate" -> ListenService.cards.value.lastOrNull()?.let { Tutor.translate(it) }
             // Shows a given summary, to try the screens without the models: --es sum, --es said, --es lines "one|two".
             "card" -> Settings.prefs.value.let { p ->
                 val c = Card(System.nanoTime(), System.currentTimeMillis(), i.getStringExtra("sum").orEmpty(), i.hasExtra("called"), i.getStringExtra("said").orEmpty(), p.from, p.to, direct = p.direct)
@@ -112,18 +107,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Root(start: () -> Unit) {
-    val c = LocalContext.current
     val prefs by Settings.prefs.collectAsState()
-    val dl by DownloadService.state.collectAsState()
+    var setup by rememberSaveable { mutableStateOf(!Settings.prefs.value.ready) }
     var settings by rememberSaveable { mutableStateOf(false) } // Stays open when the language of the app changes.
-    val missing = remember(prefs.engine, dl.running, dl.error) { Models.missing(c, prefs.engine) }
     var notes by remember { mutableStateOf(false) }
     var card by remember { mutableStateOf<Card?>(null) }
     BackHandler(settings) { settings = false }
     Box(Modifier.fillMaxSize()) {
         when {
             settings -> SettingsScreen(prefs) { settings = false }
-            missing.isNotEmpty() || dl.running -> SetupScreen(missing.sumOf { it.size }, dl, prefs) { settings = true }
+            setup -> SetupScreen(prefs) { setup = false }
             else -> {
                 Box(if (card != null || notes) Modifier.clearAndSetSemantics {} else Modifier) { TableScreen(prefs, start, { settings = true }, { notes = true }) { card = it } }
                 // A Surface keeps the touches: nothing underneath may start the microphone.
@@ -145,41 +138,23 @@ private fun Title(name: String, right: @Composable RowScope.() -> Unit) = Row(
     right()
 }
 
-private fun go(bytes: Long) = String.format(t("%.1f Go", "%.1f GB", "%.1f GB"), bytes / 1e9)
-
 @Composable
-private fun SetupScreen(bytes: Long, dl: Download, prefs: Prefs, openSettings: () -> Unit) {
-    val c = LocalContext.current
-    val metered = remember { c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState())) {
-            Title("Sobremesa") { TextButton(openSettings) { Text(t("Réglages", "Settings", "Ajustes")) } }
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Spacer(Modifier.height(20.dp))
+private fun SetupScreen(prefs: Prefs, done: () -> Unit) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.weight(1f).statusBarsPadding().verticalScroll(scroll)) {
+            Title("Sobremesa") {}
+            Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spacer(Modifier.height(8.dp))
                 Text(t("Ils parlent ${prefs.from.prompt}. Tu lis l'essentiel en ${prefs.to.prompt}.", "They speak ${prefs.from.label}. You read the gist in ${prefs.to.label}.", "Ellos hablan ${prefs.from.label.lowercase()}. Tú lees lo esencial en ${prefs.to.label.lowercase()}."), fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(14.dp))
-                Text(if (prefs.engine == Engine.CLOUD) t("Avec le moteur Internet, le son et le texte partent sur Internet.", "With the Internet engine, the sound and the text go over the Internet.", "Con el motor de Internet, el sonido y el texto van por Internet.")
-                    else t("Tu télécharges tout une seule fois. Ensuite, ça marche sans Internet et rien ne sort du téléphone.", "You download everything once. After that it works offline and nothing leaves the phone.", "Lo descargas todo una sola vez. Después funciona sin Internet y nada sale del móvil."),
-                    color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
-                Spacer(Modifier.height(24.dp))
+                Text(t("Tout se calcule sur Internet, avec deux clés gratuites à toi. Le son et le texte y partent pendant l'écoute : dis-le aux autres.", "Everything is computed on the Internet, with two free keys of your own. The sound and the text go there while it listens: tell the others.", "Todo se calcula en Internet, con dos claves gratuitas tuyas. El sonido y el texto van allí mientras escucha: avisa a los demás."), color = Tone.Sky, fontSize = 17.sp, lineHeight = 25.sp)
+                OnlineKeys(prefs, true)
                 NameField(prefs.name)
-                if (prefs.engine != Engine.CLOUD && remember { Models.tooSmall(c) }) { Spacer(Modifier.height(12.dp)); Text(t("Ce téléphone a moins de 8 Go de mémoire : les résumés risquent d'être très lents ou de s'arrêter.", "This phone has less than 8 GB of memory: summaries may be very slow, or stop.", "Este móvil tiene menos de 8 GB de memoria: los resúmenes pueden ir muy lentos o pararse."), color = Tone.Tomato) }
-                dl.error?.let { Spacer(Modifier.height(12.dp)); Text(it, color = Tone.Tomato) }
-                if (metered && !dl.running) { Spacer(Modifier.height(12.dp)); Text(t("Tu es sur le réseau mobile. Passe en Wi-Fi si ton forfait est limité.", "You are on mobile data. Switch to Wi-Fi if your plan is limited.", "Estás usando datos móviles. Cambia a Wi-Fi si tu tarifa es limitada."), color = Tone.Tomato) }
                 Spacer(Modifier.height(20.dp))
             }
         }
-        Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Plate(if (dl.running) dl.done.toFloat() / dl.total else 0f, 0f, dl.checking, 190.dp,
-                label = if (dl.running) "${(100 * dl.done / dl.total)} %" else null)
-            Spacer(Modifier.height(10.dp))
-            if (dl.running) Text(if (dl.checking) t("Je vérifie le fichier", "Checking the file", "Comprobando el archivo") else t("${go(dl.done)} sur ${go(dl.total)}. Tu peux éteindre l'écran.", "${go(dl.done)} of ${go(dl.total)}. You can turn the screen off.", "${go(dl.done)} de ${go(dl.total)}. Puedes apagar la pantalla."), Modifier.height(60.dp).wrapContentHeight(), fontSize = 16.sp)
-            else Button({
-                (c as? android.app.Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
-                c.startForegroundService(Intent(c, DownloadService::class.java))
-            }, Modifier.fillMaxWidth().height(60.dp)) {
-                Text(t("Télécharger ${go(bytes)}", "Download ${go(bytes)}", "Descargar ${go(bytes)}"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            }
+        Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(20.dp)) {
+            Button(done, Modifier.fillMaxWidth().height(60.dp), enabled = prefs.ready) { Text(t("Commencer", "Start", "Empezar"), fontSize = 19.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -282,10 +257,10 @@ private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit
     Column(Modifier.fillMaxWidth().tablecloth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         (if (live.silenced) t("Une autre application utilise le micro. Je reprends dès qu'elle le libère.", "Another app is using the microphone. I will continue as soon as it is free.", "Otra aplicación está usando el micrófono. Sigo en cuanto lo suelte.") else live.error)?.let { Text(it, Modifier.background(Tone.Noche, RoundedCornerShape(12.dp)).padding(10.dp), color = Tone.Tomato, fontSize = 16.sp); Spacer(Modifier.height(8.dp)) }
         if (live.phase == Phase.OFF) { Languages(prefs); Spacer(Modifier.height(10.dp)) }
-        if (live.phase == Phase.OFF) Plate(0f, 0f, false, 200.dp, label = t("Écouter", "Listen", "Escuchar"), onClick = start)
+        if (live.phase == Phase.OFF) Plate(0f, remember { mutableStateOf(0f) }, false, 200.dp, label = t("Écouter", "Listen", "Escuchar"), onClick = start)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Side(if (live.phase == Phase.STOPPING) t("Quitter", "Quit", "Salir") else t("Arrêter", "Stop", "Parar"), true, stop)
-            Plate(if (live.thinking) 1f else if (prefs.direct) 0f else live.words / 80f, live.level, live.thinking || !on, 150.dp)
+            Plate(if (live.thinking) 1f else if (prefs.direct) 0f else live.words / 80f, ListenService.level.collectAsState(), live.thinking || !on, 150.dp)
             if (prefs.direct) Spacer(Modifier.width(98.dp)) else Side(t("Résumer là", "Sum up now", "Resumir ya"), on && live.words > 0 && !live.thinking) { ListenService.summariseNow = true }
         }
         Text(when {
@@ -294,7 +269,6 @@ private fun Bottom(live: Live, prefs: Prefs, start: () -> Unit, stop: () -> Unit
             !on -> live.loading
             live.notice.isNotEmpty() -> live.notice
             live.thinking -> t("Je résume, et j'écoute toujours", "Summing up, and still listening", "Resumo y sigo escuchando")
-            live.words > 0 && !prefs.direct && prefs.engine != Engine.CLOUD -> t("Je les laisse finir", "Letting them finish", "Los dejo terminar")
             live.talking -> t("Ça parle", "They are talking", "Están hablando")
             else -> t("J'écoute", "Listening", "Escuchando")
         }, Modifier.background(Tone.Noche.copy(alpha = .7f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 17.sp, fontWeight = FontWeight.Medium)
@@ -335,19 +309,8 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pace.entries.forEach { r -> FilterChip(p.pace == r, { Settings.update { it.copy(pace = r) } }, { Text(r.label) }) }
             }
-            Text(p.pace.hint(p.engine), color = Tone.Sky, fontSize = 14.sp)
-            Head(t("Moteur de résumé", "Summary engine", "Motor de resumen"))
-            val roomy = remember { Models.fitsPrecise(c) }
-            Engine.entries.forEach { e ->
-                val can = live.phase == Phase.OFF && (e != Engine.PRECISE || roomy)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(can) { Settings.update { it.copy(engine = e) } }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(p.engine == e, null, Modifier.padding(12.dp), enabled = can)
-                    Column { Text(e.label, fontSize = 17.sp); Text(if (e == Engine.PRECISE && !roomy) t("Ce téléphone n'a pas assez de mémoire. Il en faut 12 Go.", "This phone does not have enough memory. It takes 12 GB.", "Este móvil no tiene memoria suficiente. Hacen falta 12 GB.") else e.hint, color = Tone.Sky, fontSize = 14.sp) }
-                }
-            }
-            if (live.phase != Phase.OFF) Text(t("Arrête l'écoute pour changer de moteur.", "Stop listening to change the engine.", "Para la escucha para cambiar de motor."), color = Tone.Tomato, fontSize = 14.sp)
-            if (p.engine == Engine.CLOUD) OnlineKeys(p, live.phase == Phase.OFF)
+            Text(p.pace.hint, color = Tone.Sky, fontSize = 14.sp)
+            OnlineKeys(p, live.phase == Phase.OFF)
             NameField(p.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

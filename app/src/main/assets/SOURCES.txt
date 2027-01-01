@@ -1,5 +1,4 @@
 dico.tsv, formes.tsv, verbes.tsv: built by tools/build_dico.py from Wiktionary (kaikki.org, CC BY-SA 4.0),
 UniMorph Spanish (CC BY-SA 3.0) and hermitdave/FrequencyWords (CC BY-SA 4.0). Licence of these files: CC BY-SA 4.0.
 expressions.tsv: written for this project, Apache-2.0.
-silero_vad.onnx: Silero VAD, MIT.
 OFL-bricolage.txt: licence of the Bricolage Grotesque font.

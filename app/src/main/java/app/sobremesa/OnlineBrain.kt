@@ -19,11 +19,15 @@ enum class Host(val label: String, val site: String, val url: String, val model:
     GEMINI("Gemini", "aistudio.google.com/apikey", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.5-flash-lite", mapOf("reasoning_effort" to "minimal")),
 }
 
+/** The settings are wrong: trying again would not help until they change. */
+class SettingsError(message: String) : IOException(message)
+
 /** The service wants us to slow down, or the free quota is used up. */
 class LimitError(message: String, val seconds: Long) : IOException(message)
 
-class OnlineBrain(private val address: (Host) -> String = { it.url }) : Summarizer {
-    override val where get() = last?.label ?: "Internet"
+/** Writes the summaries and the translations. */
+class OnlineBrain(private val address: (Host) -> String = { it.url }) : AutoCloseable {
+    val where get() = last?.label ?: "Internet"
     @Volatile private var last: Host? = null
     @Volatile private var closed = false
     @Volatile private var running: Call? = null
@@ -34,20 +38,18 @@ class OnlineBrain(private val address: (Host) -> String = { it.url }) : Summariz
 
     private fun msg(role: String, text: String) = JSONObject().put("role", role).put("content", text)
 
-    /** [before] is the last summary the reader saw, if it is recent. */
-    fun sum(passage: String, before: String?, b: Brief, p: Prefs, onPart: (String) -> Unit): String {
-        val talk = JSONArray().put(msg("system", Prompt.online(b)))
-        Prompt.onlineExamples(b).forEach { (u, a) -> talk.put(msg("user", u)).put(msg("assistant", a)) }
-        return ask(talk.put(msg("user", Prompt.passage(passage, before))), p, 400, onPart)
-    }
+    private fun talk(b: Brief, text: String) = JSONArray().put(msg("system", Prompt.system(b))).also { l ->
+        Prompt.examples(b).forEach { (u, a) -> l.put(msg("user", u)).put(msg("assistant", a)) }
+    }.put(msg("user", text))
 
-    override fun run(text: String, b: Brief, p: Prefs, onPart: ((String) -> Unit)?): String {
-        val talk = JSONArray().put(msg("system", Prompt.system(b)))
-        Prompt.examples(b).forEach { (u, a) -> talk.put(msg("user", u)).put(msg("assistant", a)) }
-        return ask(talk.put(msg("user", text)), p, 500, onPart)
-    }
+    /** [before] is the last summary the reader saw, if it is recent. [onPart] receives the answer from its beginning each time. */
+    fun sum(passage: String, before: String?, b: Brief, p: Prefs, onPart: (String) -> Unit) = ask(talk(b, Prompt.passage(passage, before)), p, 400, onPart)
 
-    override fun plain(prompt: String, p: Prefs) = ask(JSONArray().put(msg("user", prompt)), p, 1_000, null)
+    /** Live mode. */
+    fun translate(text: String, b: Brief, p: Prefs, onPart: (String) -> Unit) = ask(talk(b, text), p, 500, onPart)
+
+    /** A single question, to translate the sentences of a summary on demand. */
+    fun plain(prompt: String, p: Prefs) = ask(JSONArray().put(msg("user", prompt)), p, 1_000, null)
         .ifBlank { throw IOException(t("$where n'a rien répondu", "$where did not answer", "$where no ha respondido")) }
 
     /** The chosen service first. When it is tired or down, the others whose key is known take over at once. */

@@ -131,7 +131,7 @@ class Dico(words: Sequence<String>, forms: Sequence<String>, verbs: Sequence<Str
     /** « operar, opérer »: a French speaker needs no help with that. */
     private fun transparent(w: Word): Boolean {
         val a = bare(w.lemma)
-        return w.fr.split(';', ',').any { g -> val b = bare(g.trim().lowercase()); SummaryGate.distance(a, b) <= maxOf(a.length, b.length) / 4 }
+        return w.fr.split(';', ',').any { g -> val b = bare(g.trim().lowercase()); Words.distance(a, b) <= maxOf(a.length, b.length) / 4 }
     }
 
     companion object {
