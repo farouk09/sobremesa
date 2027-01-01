@@ -37,8 +37,6 @@ Translation apps give you every word, one after the other. At a table, that mean
 
 It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md). The app itself is in English, Spanish and French. An experimental setting puts a letter in front of each voice in *Live*.
 
-<div align="center"><img src="docs/media/screens.png" width="900" alt="Three screens: the summaries, the sentences with their translation, the notebook"></div>
-
 ## Get it
 
 You need Android 13, an Internet connection, and two free keys. Count about 115 MB for an hour of listening.
