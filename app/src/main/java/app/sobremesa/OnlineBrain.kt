@@ -10,10 +10,13 @@ import java.io.IOException
 
 /** Services that write the summaries. They all speak the same protocol, so adding one is adding a line. */
 enum class Host(val label: String, val site: String, val url: String, val model: String, val extra: Map<String, Any> = emptyMap()) {
-    GEMINI("Google Gemini", "aistudio.google.com/apikey", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.5-flash-lite", mapOf("reasoning_effort" to "minimal")),
-    MISTRAL("Mistral", "console.mistral.ai/api-keys", "https://api.mistral.ai/v1/chat/completions", "mistral-small-latest"),
+    /** The only free quota that lasts a whole meal: 10,000 « neurons » a day, about nine for each summary. */
+    CLOUDFLARE("Cloudflare", "dash.cloudflare.com > Workers AI > REST API", "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions", "@cf/google/gemma-4-26b-a4b-it",
+        mapOf("chat_template_kwargs" to JSONObject().put("enable_thinking", false))),
+    /** Very fast, but 100 free requests a day. */
     GROQ("Groq", "console.groq.com/keys", "https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b", mapOf("reasoning_effort" to "low", "include_reasoning" to false)),
-    CEREBRAS("Cerebras", "cloud.cerebras.ai", "https://api.cerebras.ai/v1/chat/completions", "gpt-oss-120b", mapOf("reasoning_effort" to "low")),
+    /** 500 free requests a day, often slow to start. */
+    GEMINI("Gemini", "aistudio.google.com/apikey", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.5-flash-lite", mapOf("reasoning_effort" to "minimal")),
 }
 
 /** The service wants us to slow down, or the free quota is used up. */
@@ -49,7 +52,7 @@ class OnlineBrain(private val address: (Host) -> String = { it.url }) : Summariz
 
     /** The chosen service first. When it is tired or down, the others whose key is known take over at once. */
     private fun ask(talk: JSONArray, p: Prefs, max: Int, onPart: ((String) -> Unit)?): String {
-        val hosts = (listOf(p.host) + Host.entries).distinct().filter { !p.keys[it].isNullOrBlank() }
+        val hosts = (listOf(p.host) + Host.entries).distinct().filter(p::has)
         if (hosts.isEmpty()) throw SettingsError(t("Il manque ta clé ${p.host.label} dans les réglages.", "Your ${p.host.label} key is missing in the settings.", "Falta tu clave de ${p.host.label} en los ajustes."))
         var problem: IOException? = null
         for (h in hosts) {
@@ -57,7 +60,7 @@ class OnlineBrain(private val address: (Host) -> String = { it.url }) : Summariz
             val now = System.nanoTime() / 1_000_000_000
             val until = resting[h] ?: 0
             if (until > now) { if (problem == null) problem = LimitError(limit(h), until - now); continue }
-            try { return call(h, p.keys.getValue(h), talk, max, onPart).also { last = h } } catch (e: IOException) {
+            try { return call(h, p.keys.getValue(h), p.account, talk, max, onPart).also { last = h } } catch (e: IOException) {
                 if (closed) throw InterruptedException()
                 if (e is LimitError) resting[h] = now + e.seconds
                 if (problem == null) problem = e
@@ -68,21 +71,22 @@ class OnlineBrain(private val address: (Host) -> String = { it.url }) : Summariz
 
     private fun limit(h: Host) = t("Limite gratuite de ${h.label} atteinte pour le moment.", "Free ${h.label} limit reached for now.", "Límite gratuito de ${h.label} alcanzado por ahora.")
 
-    private fun call(h: Host, key: String, talk: JSONArray, max: Int, onPart: ((String) -> Unit)?): String {
-        val body = JSONObject().put("model", h.model).put("messages", talk).put("stream", true).put("temperature", .2).put("max_tokens", max)
+    private fun call(h: Host, key: String, account: String, talk: JSONArray, max: Int, onPart: ((String) -> Unit)?): String {
+        val body = JSONObject().put("model", h.model).put("messages", talk).put("stream", true).put("temperature", .2).put("max_completion_tokens", max)
         h.extra.forEach { (k, v) -> body.put(k, v) }
         val t0 = System.nanoTime()
         var heard = false
-        val c = Net.client.newCall(Request.Builder().url(address(h)).header("Authorization", "Bearer ${Net.key(key)}")
+        val c = Net.client.newCall(Request.Builder().url(address(h).replace("{account}", account)).header("Authorization", "Bearer ${Net.key(key)}")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build())
         running = c
         if (closed) throw InterruptedException()
         c.execute().use { r ->
             if (r.code != 200) {
                 val err = r.body.string()
-                if (r.code == 401 || r.code == 403 || "API key not valid" in err || "API_KEY_INVALID" in err)
+                if (r.code == 401 || r.code == 403 || h == Host.CLOUDFLARE && r.code == 404 || "API key not valid" in err || "API_KEY_INVALID" in err)
                     throw SettingsError(t("${h.label} refuse ta clé. Vérifie-la dans les réglages.", "${h.label} refused your key. Check it in the settings.", "${h.label} ha rechazado tu clave. Revísala en los ajustes."))
-                if (r.code == 429) throw LimitError(limit(h), (r.header("retry-after")?.toDoubleOrNull()?.toLong() ?: 20).coerceIn(2, 3_600))
+                // Cloudflare says the same number for « a busy moment » and for « nothing left until tomorrow ».
+                if (r.code == 429) throw LimitError(limit(h), (r.header("retry-after")?.toDoubleOrNull()?.toLong() ?: if ("daily" in err) 1_800 else 8).coerceIn(2, 3_600))
                 throw IOException(t("${h.label} a répondu ${r.code}", "${h.label} answered ${r.code}", "${h.label} ha respondido ${r.code}"))
             }
             val all = StringBuilder()
@@ -125,7 +129,7 @@ fun checkKeys(p: Prefs): List<Pair<Boolean, String>> {
         out += if (a?.first == true) true to t("AssemblyAI : ça marche, connecté en $ms ms", "AssemblyAI: it works, connected in $ms ms", "AssemblyAI: funciona, conectado en $ms ms")
             else false to (a?.second ?: t("AssemblyAI ne répond pas.", "AssemblyAI does not answer.", "AssemblyAI no responde."))
     }
-    Host.entries.filter { !p.keys[it].isNullOrBlank() }.forEach { h ->
+    Host.entries.filter(p::has).forEach { h ->
         val b = OnlineBrain { ListenService.hostUrl ?: it.url }
         val one = p.copy(host = h, keys = mapOf(h to p.keys.getValue(h)))
         out += try {

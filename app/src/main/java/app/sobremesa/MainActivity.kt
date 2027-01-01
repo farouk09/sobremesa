@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
         if (i.hasExtra("fake")) ListenService.fake = true
         i.getStringExtra("earUrl")?.let { ListenService.earUrl = it }
         i.getStringExtra("hostUrl")?.let { ListenService.hostUrl = it }
+        if (i.hasExtra("gain")) ListenService.mostGain = i.getIntExtra("gain", 1).toFloat()
         i.getStringExtra("earModel")?.let { ListenService.earModel = it }
         i.getStringExtra("engine")?.let { v -> Settings.update { it.copy(engine = Engine.valueOf(v)) } }
         when (i.getStringExtra("do")) {
@@ -374,12 +375,14 @@ private fun OnlineKeys(p: Prefs, idle: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Host.entries.forEach { h -> FilterChip(p.host == h, { Settings.update { it.copy(host = h) } }, { Text(h.label) }) }
     }
+    if (p.host == Host.CLOUDFLARE) OutlinedTextField(p.account, { v -> Settings.update { it.copy(account = v.filter { c -> c.isLetterOrDigit() }) } }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(t("Account ID de Cloudflare", "Cloudflare Account ID", "Account ID de Cloudflare")) }, supportingText = { Text(t("Sur la même page que la clé.", "On the same page as the key.", "En la misma página que la clave.")) })
     KeyField(p.host.label, p.host.site, p.keys[p.host].orEmpty(), true) { v -> Settings.update { it.copy(keys = if (v.isEmpty()) it.keys - it.host else it.keys + (it.host to v)) } }
     Text(t("Si tu donnes la clé de plusieurs services, un autre prend le relais quand la limite gratuite du premier est atteinte.", "If you give the key of several services, another one takes over when the free limit of the first is reached.", "Si das la clave de varios servicios, otro toma el relevo cuando se alcanza el límite gratuito del primero."), color = Tone.Sky, fontSize = 14.sp)
     Button({
         busy = true
         scope.launch { result = withContext(Dispatchers.IO) { checkKeys(Settings.prefs.value) }; busy = false }
-    }, enabled = !busy && idle && (p.earKey.isNotEmpty() || p.keys.isNotEmpty())) { Text(if (busy) t("J'essaie", "Trying", "Probando") else t("Essayer mes clés", "Try my keys", "Probar mis claves")) }
+    }, enabled = !busy && idle && (p.earKey.isNotEmpty() || Host.entries.any(p::has))) { Text(if (busy) t("J'essaie", "Trying", "Probando") else t("Essayer mes clés", "Try my keys", "Probar mis claves")) }
     result?.forEach { (ok, text) -> Text(text, color = if (ok) Tone.Lemon else Tone.Tomato, fontSize = 16.sp) }
 }
 

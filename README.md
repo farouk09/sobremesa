@@ -32,7 +32,7 @@ Translation apps give you every word, one after the other. At a table, that mean
 | **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
 | **Whispers** | With earphones in, it reads the summaries to you. |
 | **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
-| **Stays on the phone** | Speech recognition and summaries run on the device. The sound is never saved or sent. An optional engine, off by default, sends the text to Google Gemini. |
+| **Two ways to run** | On the phone: offline, free, nothing leaves the device. Or on the Internet with your own free keys: faster, more accurate, and the phone stays cool, but the sound and the text go to the services you choose. |
 
 It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md). The app itself is in English, Spanish and French.
 

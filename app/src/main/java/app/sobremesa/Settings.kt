@@ -56,10 +56,13 @@ data class Prefs(
     val earKey: String = "",
     val host: Host = Host.entries[0],
     val keys: Map<Host, String> = emptyMap(),
+    /** Cloudflare wants an account number next to the key. */
+    val account: String = "",
     val from: Lang = if (Lang.phone == Lang.ES) Lang.EN else Lang.ES,
     val to: Lang = Lang.phone,
     val learn: Boolean = false,
 ) {
+    fun has(h: Host) = !keys[h].isNullOrBlank() && (h != Host.CLOUDFLARE || account.isNotBlank())
     /** Never write the keys anywhere by accident. */
     override fun toString() = "Prefs(engine=$engine, host=$host, pace=$pace, direct=$direct)"
     val brief get() = Brief(name, detail, from, to)
@@ -85,6 +88,7 @@ object Settings {
             voice = sp.getBoolean("voice", d.voice),
             showSpanish = sp.getBoolean("spanish", d.showSpanish),
             earKey = sp.getString("key-ear", "")!!,
+            account = sp.getString("account", "")!!,
             host = Host.entries.find { it.name == sp.getString("host", "") } ?: d.host,
             // Before 1.3 there was only one key, for Gemini.
             keys = Host.entries.associateWith { sp.getString("key-${it.name}", if (it == Host.GEMINI) sp.getString("key", "") else "")!! }.filterValues { it.isNotEmpty() },
@@ -101,6 +105,6 @@ object Settings {
         flow.value = p
         sp.edit().putString("name", p.name).putString("engine", p.engine.name).putString("detail", p.detail.name)
             .putString("pace", p.pace.name).putBoolean("direct", p.direct).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish)
-            .putString("key-ear", p.earKey).putString("host", p.host.name).apply { Host.entries.forEach { putString("key-${it.name}", p.keys[it].orEmpty()) } }.putString("from", p.from.name).putString("to", p.to.name).putBoolean("learn", p.learn).apply()
+            .putString("key-ear", p.earKey).putString("account", p.account).putString("host", p.host.name).apply { Host.entries.forEach { putString("key-${it.name}", p.keys[it].orEmpty()) } }.putString("from", p.from.name).putString("to", p.to.name).putBoolean("learn", p.learn).apply()
     }
 }

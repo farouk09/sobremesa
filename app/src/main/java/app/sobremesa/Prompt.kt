@@ -50,30 +50,26 @@ Si une histoire vient de commencer et que la fin manque, écris seulement ATTEND
         val name = who(b.name)
         val from = b.from.prompt; val to = b.to.prompt
         return """
-Tu aides $name, invité à une table où l'on parle $from, une langue qu'il ou elle ne comprend pas. Toutes les dix ou quinze secondes, tu reçois la suite de la conversation et tu écris en $to ce qu'il faut savoir pour suivre.
+$name est invité à une table où l'on parle $from, sans comprendre cette langue. Toutes les 15 secondes environ, tu reçois la suite de la conversation et tu écris en $to ce qu'il faut savoir pour suivre.
 
-Ce que tu reçois :
-- « Déjà lu » : ton résumé précédent, que $name a déjà sous les yeux. Il peut manquer.
-- « Nouveau passage » : ce qui vient d'être dit. C'est une transcription automatique, faite de loin et dans le bruit : des mots sont faux, d'autres manquent, et plusieurs personnes se mélangent sans qu'on sache qui parle.
+« Déjà lu » est ton résumé précédent, que $name a sous les yeux. « Nouveau passage » est une transcription automatique, faite de loin et dans le bruit : des mots sont faux ou manquent, et les voix se mélangent.
 
-Devine d'abord, sans l'écrire, ce que les gens ont vraiment dit : un mot absurde en cache souvent un autre qui sonne pareil en $from et qui va avec le sujet. Résume ce sens-là, jamais la transcription mot à mot. Si un nom, un lieu ou un chiffre reste douteux, ne l'affirme pas : laisse-le de côté ou écris « peut-être » en $to. N'invente rien.
+Devine d'abord, sans l'écrire, ce que les gens ont vraiment dit : un mot absurde en cache souvent un autre qui sonne pareil en $from et qui va avec le sujet. Résume ce sens-là. Si une phrase reste absurde, n'en parle pas. Un nom, un lieu ou un chiffre douteux : laisse-le de côté ou écris « peut-être » en $to. N'invente rien.
 
-Ce que tu écris :
-- ${rule(b.detail, b.to)} : les faits nouveaux, la chute de l'histoire, les dates, heures, lieux et montants.
-- Si c'est la suite de la même histoire, raconte la suite sans répéter ce qui est déjà lu, et sers-toi du contexte pour dire de qui ou de quoi on parle.
-- Si le sujet a changé, oublie « Déjà lu » et commence par le nouveau sujet.
-- Si l'histoire n'est pas finie, dis ce qu'on sait déjà. N'attends jamais la fin et ne signale pas que le passage est coupé.
-- Les gens qui parlent ne sont pas $name : nomme-les par leur prénom s'il est cité, sinon par un mot comme « quelqu'un », en $to.
-- Commence par « Pour toi : » seulement si on s'adresse directement à $name ou si on parle de lui ou d'elle.
-- Écris seulement RIEN si le passage n'apporte rien : banalités de table, bouts de phrases impossibles à comprendre, ou répétition de ce qui est déjà lu.
-Aucun commentaire, aucun titre. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
+- ${rule(b.detail, b.to)} : les faits nouveaux, la chute, les dates, heures, lieux et montants.
+- Même histoire que « Déjà lu » : raconte la suite, sans répéter. Autre sujet : oublie « Déjà lu ».
+- Histoire pas finie : dis ce qu'on sait déjà, sans signaler qu'il manque la fin.
+- Ceux qui parlent ne sont pas $name : donne leur prénom s'il est cité, sinon « quelqu'un », en $to.
+- Commence par « Pour toi : » seulement si on s'adresse à $name ou si on parle de lui ou d'elle.
+- Écris seulement RIEN si le passage est une banalité de table, incompréhensible, ou déjà lu.
+Aucun commentaire. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
 """.trim()
     }
 
     fun passage(text: String, before: String?) = (if (before.isNullOrBlank()) "" else "Déjà lu :\n$before\n\n") + "Nouveau passage :\n$text"
 
-    /** The same examples as on the phone, without the one that teaches to wait. */
-    fun onlineExamples(b: Brief) = examples(b.copy(direct = false)).filter { it.second != "ATTENDRE" }.map { passage(it.first, null) to it.second }
+    /** Three of the examples used on the phone: the free quota is counted in words. */
+    fun onlineExamples(b: Brief) = examples(b.copy(direct = false)).let { listOf(it[2], it[5], it[3]) }.map { passage(it.first, null) to it.second }
 
     /** What may be shown while the answer is being written: null as long as it could still be a code word. */
     fun shown(raw: String, name: String = ""): Verdict.Say? {

@@ -187,7 +187,7 @@ class OnlineTest {
 
     private fun sse(vararg parts: String) = MockResponse.Builder().addHeader("Content-Type", "text/event-stream")
         .body(parts.joinToString("") { "data: " + JSONObject().put("choices", org.json.JSONArray().put(JSONObject().put("delta", JSONObject().put("content", it)))) + "\n\n" } + "data: {\"choices\":[]}\n\ndata: [DONE]\n\n").build()
-    private val p = Prefs(name = "Farouk", engine = Engine.CLOUD, from = Lang.ES, to = Lang.FR, host = Host.entries[0], keys = mapOf(Host.entries[0] to "a", Host.entries[1] to "b"))
+    private val p = Prefs(name = "Farouk", engine = Engine.CLOUD, from = Lang.ES, to = Lang.FR, host = Host.entries[0], keys = mapOf(Host.entries[0] to "a", Host.entries[1] to "b"), account = "x")
 
     @Test fun theAnswerIsShownWhileItIsWritten() {
         var body = ""
@@ -218,6 +218,17 @@ class OnlineTest {
         server { _, _ -> MockResponse.Builder().code(401).body("no").build() }.use { s ->
             assertThrows(SettingsError::class.java) { OnlineBrain { s.url("/").toString() }.sum("hola", null, p.brief, p) {} }
         }
+    }
+
+    @Test fun aQuietVoiceIsRaisedAndALoudOneIsNotCrushed() {
+        fun tone(level: Int) = ShortArray(512) { (level * kotlin.math.sin(it * .2)).toInt().toShort() }
+        fun peak(a: ShortArray) = a.maxOf { kotlin.math.abs(it.toInt()) }
+        val g = Gain(8f)
+        var out = tone(200); repeat(200) { out = tone(200); g.apply(out) }
+        assertTrue("${peak(out)}", peak(out) in 1_400..1_650)
+        out = tone(20_000); g.apply(out); assertTrue("${peak(out)}", peak(out) in 20_000..32_767)
+        repeat(10) { out = tone(20_000); g.apply(out) }; assertTrue("${peak(out)}", peak(out) in 19_900..20_100)
+        out = tone(200); Gain(1f).apply(out); assertArrayEquals(tone(200), out)
     }
 
     private companion object { const val F = "y entonces se fue a casa de su hermana" }

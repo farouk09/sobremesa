@@ -405,7 +405,7 @@ class ListenService : Service() {
         Tutor.release()
         val prefs0 = Settings.prefs.value
         if (prefs0.earKey.isBlank()) throw SettingsError(t("Il manque ta clé AssemblyAI dans les réglages.", "Your AssemblyAI key is missing in the settings.", "Falta tu clave de AssemblyAI en los ajustes."))
-        if (prefs0.keys.isEmpty()) throw SettingsError(t("Il manque une clé pour le résumé dans les réglages.", "A key for the summaries is missing in the settings.", "Falta una clave para los resúmenes en los ajustes."))
+        if (Host.entries.none(prefs0::has)) throw SettingsError(t("Il manque une clé pour le résumé dans les réglages.", "A key for the summaries is missing in the settings.", "Falta una clave para los resúmenes en los ajustes."))
         val b = OnlineBrain { hostUrl ?: it.url }
         brain = b
         val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
@@ -540,6 +540,7 @@ class ListenService : Service() {
             work.start()
             source.use { src ->
                 val pcm = ShortArray(BLOCK)
+                val gain = Gain(mostGain)
                 var silenced = false
                 var ticks = 0
                 while (listening) {
@@ -550,6 +551,7 @@ class ListenService : Service() {
                         if (silenced) ear.pause()
                     }
                     if (silenced) continue
+                    gain.apply(pcm)
                     ear.send(pcm)
                     if (++ticks % 3 == 0) { val lvl = pcm.maxOf { abs(it.toInt()) } / 32768f; live.update { it.copy(level = lvl) } }
                 }
@@ -600,6 +602,8 @@ class ListenService : Service() {
         var earUrl: String? = null
         var hostUrl: String? = null
         var earModel: String? = null
+        /** 1: the sound leaves as the microphone gives it. Not yet shown to help a recogniser on the Internet. */
+        var mostGain = 1f
         /** Seconds after which the previous summary says nothing about what comes next. */
         private const val FORGET = 120.0
         val live = MutableStateFlow(Live())

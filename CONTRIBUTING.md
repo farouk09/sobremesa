@@ -27,7 +27,7 @@ The emulator cannot run Gemma. Add `--es fake 1` to replace it with a stand-in t
 
 ## Rules of the house
 
-- Everything works offline. Nothing leaves the phone unless the user chose the Internet engine.
+- The engines of the phone work offline. Nothing leaves the phone unless the user chose the Internet engine.
 - Conversations are never written to disk.
 - What the app teaches comes from a dictionary, not from a model.
 - Every text of the interface goes through `t("français", "English", "español")`.

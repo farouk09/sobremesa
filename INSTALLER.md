@@ -39,7 +39,7 @@ En haut de l'écran, tu choisis, même pendant l'écoute :
 - Touche n'importe quel mot espagnol pour voir son sens et, si c'est un verbe, sa conjugaison.
 - *Carnet* te fait réviser ce que tu as gardé : le lendemain, puis 3, 7, 16, 35 et 90 jours plus tard.
 
-Les mots et les conjugaisons viennent d'un vrai dictionnaire, seulement de l'espagnol vers le français. Les phrases sont traduites par l'IA du téléphone et peuvent contenir des erreurs. Le téléphone garde ton carnet et la liste des mots déjà montrés, jamais les conversations.
+Les mots et les conjugaisons viennent d'un vrai dictionnaire, seulement de l'espagnol vers le français. Les phrases sont traduites par une IA et peuvent contenir des erreurs. Le téléphone garde ton carnet et la liste des mots déjà montrés, jamais les conversations.
 
 ## Réglages utiles
 
@@ -51,6 +51,13 @@ Les mots et les conjugaisons viennent d'un vrai dictionnaire, seulement de l'esp
 | Il se trompe de sens | Moteur *Internet*, ou *Précis* sur un téléphone de 12 Go de mémoire |
 | Tu veux savoir d'où vient une erreur | *Montrer l'original et les temps* |
 
-## Moteur Internet (facultatif)
+## Moteur Internet
 
-Crée une clé sur https://aistudio.google.com/apikey, puis colle-la dans *Réglages > Internet (clé Gemini)*. Le texte espagnol et ton prénom partent alors chez Google, jamais le son : dis-le aux autres. L'offre gratuite a une limite quotidienne.
+Plus rapide, plus juste, et le téléphone ne chauffe pas : tout se calcule ailleurs. En échange, **le son et le texte partent sur Internet**. Dis-le aux autres. Compte environ 115 Mo par heure d'écoute.
+
+Il faut deux clés, à coller dans *Réglages > Moteur de résumé > Internet* :
+
+1. **Reconnaître la parole : AssemblyAI.** Crée un compte sur https://www.assemblyai.com et copie ta clé. Les 50 $ offerts couvrent environ 140 heures. Avec un compte gratuit, AssemblyAI peut utiliser le son pour entraîner ses modèles ; seul un compte payant permet de le refuser.
+2. **Écrire les résumés : Cloudflare.** Crée un compte sur https://dash.cloudflare.com, ouvre *Workers AI > Use REST API*, crée le jeton proposé, puis copie le jeton et l'*Account ID*. Le quota gratuit de chaque jour couvre un long repas.
+
+Tu peux ajouter une clé Groq ou Gemini : elle prend le relais si Cloudflare ne répond pas ou si son quota est épuisé. Le bouton *Essayer mes clés* dit si tout marche, et en combien de temps.
