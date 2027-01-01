@@ -29,13 +29,13 @@ Translation apps give you every word, one after the other. At a table, that mean
 | **Keeps up with the table** | A summary every 15 seconds at the latest, even if nobody stops talking, and sooner at a pause. It never stops listening while it writes, and it remembers its last summary, so the story goes on. |
 | **Sums up, doesn't translate** | One or two sentences: the point, the dates, the prices, the punchline. "Pass the salt" is left out. |
 | **Or translates live** | Switch to *Live* and read every sentence with its translation, while they are still talking. |
-| **Tells voices apart** | *Live* puts a letter in front of each voice, and the summaries use it to follow who is talking. It can be switched off. |
-| **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
+| **Tells you when they talk to you** | Give the app your first name. When somebody says it to you, the summary comes faster and turns yellow. |
 | **Whispers** | With earphones in, it reads the summaries to you. |
-| **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
+| **Teaches you what they said** | The notebook fills itself with a few sentences heard at the table that you could say yourself. First you understand them, then you find the missing words, then you say them aloud, just before you would forget. |
+| **Remembers every dinner** | Each one has its date and a title, so you can read it again. They stay on your phone, and you can delete them. |
 | **Spares the phone** | No model on the phone: nothing to download. Speech and summaries are computed on the Internet, with two free keys of your own. |
 
-It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md). The app itself is in English, Spanish and French.
+It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md). The app itself is in English, Spanish and French. An experimental setting puts a letter in front of each voice in *Live*.
 
 <div align="center"><img src="docs/media/screens.png" width="900" alt="Three screens: the summaries, the sentences with their translation, the notebook"></div>
 
@@ -67,7 +67,7 @@ Until version 1.2 everything ran on the phone. It worked, but it heated the phon
 ## What it can't do
 
 - **A loud restaurant beats it.** With strong background noise, or far from the people, it misses words and guesses others.
-- **It can mix up who did what.** Voices that talk at the same time, or only say a word, are hard to tell apart. Check anything that matters: a price, a time, a promise.
+- **It can mix up who did what.** When several people talk at the same time, one microphone hears a mix, and words get lost. Check anything that matters: a price, a time, a promise.
 - **Nothing works without the Internet.**
 - **The free quota has an end.** At the normal pace, Cloudflare's lasts a long meal; live mode uses it faster.
 
