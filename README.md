@@ -47,6 +47,12 @@ You need Android 13, an Internet connection, and two free keys. Count about 115 
 3. Create a key on [AssemblyAI](https://www.assemblyai.com), which recognises the speech, and one on [Cloudflare](https://dash.cloudflare.com) (*Workers AI > Use REST API*), which writes the summaries. Paste them in the app and tap *Try my keys*.
 4. Put the phone in the middle of the table and tap the plate.
 
+| Phone tried | First words of a summary | Whole summary |
+|---|---|---|
+| Galaxy S23 Ultra, on Wi-Fi in Spain | 0.2 to 0.9 seconds | 0.5 to 1.3 seconds |
+
+Measured from the moment the text leaves, on a recorded Spanish dinner, with Cloudflare's free quota.
+
 Tried another one? [Tell us how it went](https://github.com/farouk09/sobremesa/issues/new), it is the most useful thing you can do.
 
 ## How it works
