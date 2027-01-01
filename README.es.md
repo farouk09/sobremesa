@@ -23,6 +23,7 @@ Los traductores te dan cada palabra, una detrás de otra, y acabas leyendo subt�
 - **Sigue el ritmo de la mesa.** Un resumen cada 15 segundos como mucho, aunque nadie pare, y antes si hay una pausa. Sigue escuchando mientras escribe y recuerda su último resumen.
 - **Resume, no traduce palabra por palabra:** lo esencial, las fechas, los precios, el desenlace.
 - **O traduce en directo.** En el modo *Directo* lees cada frase con su traducción mientras hablan.
+- **Distingue las voces.** Cada una recibe una letra y el resumen sabe mejor quién hizo qué. Se puede desactivar.
 - **Te avisa cuando te hablan a ti.** Dale tu nombre y el resumen llega antes, en amarillo.
 - **Te lo susurra** en los auriculares.
 - **Te enseña el idioma:** toca un resumen para ver cada frase con su traducción, escucharla y guardarla en un cuaderno de repaso.

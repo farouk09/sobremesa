@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("to")?.let { v -> Settings.update { it.copy(to = Lang.valueOf(v)) } }
         i.getStringExtra("learn")?.let { v -> Settings.update { it.copy(learn = v == "on") } }
         i.getStringExtra("direct")?.let { v -> Settings.update { it.copy(direct = v == "on") } }
+        i.getStringExtra("voices")?.let { v -> Settings.update { it.copy(voices = v == "on") } }
         i.getStringExtra("pace")?.let { v -> Settings.update { it.copy(pace = Pace.valueOf(v)) } }
         i.getStringExtra("earUrl")?.let { ListenService.earUrl = it }
         i.getStringExtra("hostUrl")?.let { ListenService.hostUrl = it }
@@ -318,6 +319,13 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
                     Text(t("Utile pour comprendre d'où vient une erreur. Sinon, touche un résumé pour voir chaque phrase.", "Useful to see where a mistake comes from. Otherwise, tap a summary to see every sentence.", "Útil para saber de dónde viene un error. Si no, toca un resumen para ver cada frase."), color = Tone.Sky, fontSize = 14.sp)
                 }
                 Switch(p.showSpanish, { v -> Settings.update { it.copy(showSpanish = v) } })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Distinguer les voix", "Tell the voices apart", "Distinguir las voces"), fontWeight = FontWeight.Medium)
+                    Text(t("Le résumé sait mieux qui a fait quoi, et Direct met une lettre devant chaque voix. Consomme un tiers de crédit AssemblyAI en plus. Change à la prochaine écoute.", "Summaries know better who did what, and Live puts a letter in front of each voice. Uses a third more AssemblyAI credit. Changes the next time it listens.", "El resumen sabe mejor quién hizo qué, y Directo pone una letra delante de cada voz. Gasta un tercio más de crédito de AssemblyAI. Cambia la próxima vez que escuche."), color = Tone.Sky, fontSize = 14.sp)
+                }
+                Switch(p.voices, { v -> Settings.update { it.copy(voices = v) } })
             }
             TextButton({ ListenService.cards.value = emptyList() }) { Text(t("Effacer les résumés affichés", "Clear the summaries on screen", "Borrar los resúmenes de la pantalla")) }
             Text(t("Version ${BuildConfig.VERSION_NAME}. Les conversations ne sont pas enregistrées : elles s'effacent quand l'application se ferme. Seuls ton carnet et la liste des mots déjà montrés restent sur le téléphone.\nDictionnaire : Wiktionnaire et UniMorph, licence CC BY-SA.", "Version ${BuildConfig.VERSION_NAME}. Conversations are not saved: they disappear when the app closes. Only your notebook and the list of words already shown stay on the phone.\nDictionary: Wiktionary and UniMorph, CC BY-SA licence.", "Versión ${BuildConfig.VERSION_NAME}. Las conversaciones no se guardan: desaparecen al cerrar la aplicación. Solo tu cuaderno y la lista de palabras ya mostradas se quedan en el móvil.\nDiccionario: Wikcionario y UniMorph, licencia CC BY-SA."), color = Tone.Sky, fontSize = 13.sp)

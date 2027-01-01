@@ -14,7 +14,7 @@ sealed interface Verdict {
 }
 
 /** Everything that changes the instructions given to the model. */
-data class Brief(val name: String, val detail: Detail, val from: Lang, val to: Lang, val direct: Boolean = false) {
+data class Brief(val name: String, val detail: Detail, val from: Lang, val to: Lang, val direct: Boolean = false, val voices: Boolean = false) {
     val maxTokens get() = if (direct) 220 else detail.maxTokens
 }
 
@@ -25,7 +25,7 @@ object Prompt {
     private fun rule(d: Detail, to: Lang) = d.rule.replace("en français correct", "en ${to.prompt} correct")
 
     /** Live mode. The answers of the examples are the same table talk, already written in every language. */
-    private fun live(b: Brief) = "Tu traduis en ${b.to.prompt}, au fur et à mesure, une conversation à table en ${b.from.prompt}. Tu reçois une transcription automatique : un mot peut être mal entendu, choisis alors le sens le plus probable. Traduis tout, au plus près du texte : même personne, même temps, mêmes chiffres et mêmes heures. Les expressions toutes faites deviennent des expressions naturelles. Une phrase coupée reste coupée. Écris seulement la traduction en ${b.to.prompt}, sans commentaire."
+    private fun live(b: Brief) = "Tu traduis en ${b.to.prompt}, au fur et à mesure, une conversation à table en ${b.from.prompt}. Tu reçois une transcription automatique : un mot peut être mal entendu, choisis alors le sens le plus probable. Traduis tout, au plus près du texte : même personne, même temps, mêmes chiffres et mêmes heures. Les expressions toutes faites deviennent des expressions naturelles. Une phrase coupée reste coupée. ${if (b.voices) "Une lettre au début d'une ligne (« A : », « B : », « ? : ») dit quelle voix parle : garde les mêmes lignes et les mêmes lettres. " else ""}Écris seulement la traduction en ${b.to.prompt}, sans commentaire."
 
     fun system(b: Brief): String {
         if (b.direct) return live(b)
@@ -34,7 +34,7 @@ object Prompt {
         return """
 $name est invité à une table où l'on parle $from, sans comprendre cette langue. Toutes les 15 secondes environ, tu reçois la suite de la conversation et tu écris en $to ce qu'il faut savoir pour suivre.
 
-« Déjà lu » est ton résumé précédent, que $name a sous les yeux. « Nouveau passage » est une transcription automatique, faite de loin et dans le bruit : des mots sont faux ou manquent, et les voix se mélangent.
+« Déjà lu » est ton résumé précédent, que $name a sous les yeux. « Nouveau passage » est une transcription automatique, faite de loin et dans le bruit : des mots sont faux ou manquent, et les voix se mélangent.${if (b.voices) voices(name) else ""}
 
 Devine d'abord, sans l'écrire, ce que les gens ont vraiment dit : un mot absurde en cache souvent un autre qui sonne pareil en $from et qui va avec le sujet. Résume ce sens-là. Si une phrase reste absurde, n'en parle pas. Un nom, un lieu ou un chiffre douteux : laisse-le de côté ou écris « peut-être » en $to. N'invente rien.
 
@@ -48,6 +48,8 @@ Aucun commentaire. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
 """.trim()
     }
 
+    private fun voices(name: String) = " Une lettre au début d'une ligne (« A : », « B : ») dit quelle voix parle, « ? » une voix inconnue ; c'est parfois faux. Sers-t'en pour savoir qui a fait quoi : quand A dit « je », c'est arrivé à A, pas à la personne dont A parle. $name ne voit pas ces lettres : ne les écris jamais."
+
     fun passage(text: String, before: String?) = (if (before.isNullOrBlank()) "" else "Déjà lu :\n$before\n\n") + "Nouveau passage :\n$text"
 
     /** What may be shown while the answer is being written: null as long as it could still be a code word. */
@@ -60,6 +62,7 @@ Aucun commentaire. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
 
     /** Few and short: the free quota is counted in words. */
     fun examples(b: Brief): List<Pair<String, String>> {
+        if (b.direct && b.voices) return listOf(b.from.heard[0] to b.to.heard[0], "A : ${b.from.heard[1]}\nB : ${b.from.heard[3]}" to "A : ${b.to.heard[1]}\nB : ${b.to.heard[3]}", "C : ${b.from.heard[5]}" to "C : ${b.to.heard[5]}")
         if (b.direct) return listOf(0, 3, 1, 5).map { b.from.heard[it] to b.to.heard[it] }
         val h = b.from.heard; val t = b.to.told
         val call = b.name.trim().takeIf { it.isNotEmpty() }?.plus(",") ?: b.from.friend
@@ -80,7 +83,8 @@ Tu es professeur de langue. Tu traduis du ${from.prompt} vers le ${to.prompt}, p
         return List(n) { found[it + 1]?.takeIf(String::isNotBlank) }
     }
 
-    fun sentences(text: String): List<String> = Regex("[^.!?…]+(?:[.!?…]+(?=\\s|$)|[.](?=\\d)[^.!?…]*)*[.!?…]*").findAll(text)
+    /** Another voice is always another sentence. */
+    fun sentences(text: String): List<String> = Voices.plain(text).lineSequence().flatMap { Regex("[^.!?…]+(?:[.!?…]+(?=\\s|$)|[.](?=\\d)[^.!?…]*)*[.!?…]*").findAll(it) }
         .map { it.value.trim() }.filter { s -> s.any(Char::isLetter) }.toList()
 
     fun parse(raw: String, name: String = ""): Verdict {

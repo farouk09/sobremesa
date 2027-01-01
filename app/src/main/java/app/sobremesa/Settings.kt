@@ -42,6 +42,8 @@ data class Prefs(
     val direct: Boolean = false,
     val voice: Boolean = false,
     val showSpanish: Boolean = false,
+    /** Tell the voices apart, from the next time it listens. */
+    val voices: Boolean = true,
     /** Who recognises the speech, then who writes, with one key each. */
     val earKey: String = "",
     val host: Host = Host.entries[0],
@@ -59,7 +61,7 @@ data class Prefs(
     fun has(h: Host) = !keys[h].isNullOrBlank() && (h != Host.CLOUDFLARE || account.isNotBlank())
     /** Never write the keys anywhere by accident. */
     override fun toString() = "Prefs(host=$host, pace=$pace, direct=$direct)"
-    val brief get() = Brief(name, detail, from, to)
+    val brief get() = Brief(name, detail, from, to, voices = voices)
     /** The dictionary only exists for this pair; the others still get sentence translations. */
     val hasWords get() = from == Lang.ES && to == Lang.FR
 }
@@ -80,6 +82,7 @@ object Settings {
             direct = sp.getBoolean("direct", d.direct),
             voice = sp.getBoolean("voice", d.voice),
             showSpanish = sp.getBoolean("spanish", d.showSpanish),
+            voices = sp.getBoolean("voices", d.voices),
             earKey = sp.getString("key-ear", "")!!,
             account = sp.getString("account", "")!!,
             host = Host.entries.find { it.name == sp.getString("host", "") } ?: if (sp.getString("key", "").isNullOrEmpty()) d.host else Host.GEMINI,
@@ -97,7 +100,7 @@ object Settings {
         val p = f(flow.value)
         flow.value = p
         sp.edit().remove("key").putString("name", p.name).putString("detail", p.detail.name)
-            .putString("pace", p.pace.name).putBoolean("direct", p.direct).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish)
+            .putString("pace", p.pace.name).putBoolean("direct", p.direct).putBoolean("voice", p.voice).putBoolean("spanish", p.showSpanish).putBoolean("voices", p.voices)
             .putString("key-ear", p.earKey).putString("account", p.account).putString("host", p.host.name).apply { Host.entries.forEach { putString("key-${it.name}", p.keys[it].orEmpty()) } }.putString("from", p.from.name).putString("to", p.to.name).putBoolean("learn", p.learn).apply()
     }
 }

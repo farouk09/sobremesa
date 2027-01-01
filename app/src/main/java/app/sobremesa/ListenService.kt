@@ -112,29 +112,31 @@ class ListenService : Service() {
         fun line(text: String) {
             if (text.none { it.isLetter() }) return
             val p = Settings.prefs.value
-            val card = Card(System.nanoTime(), System.currentTimeMillis(), "", Words.mentions(text, p.name), text, p.from, p.to, direct = true, waiting = true)
+            val card = Card(System.nanoTime(), System.currentTimeMillis(), "", Words.mentions(Voices.plain(text), p.name), Voices.script(text), p.from, p.to, direct = true, waiting = true)
             cards.update { (it + card).takeLast(KEEP) }
             lines += card
             while (lines.size > 12) { val old = lines.poll() ?: break; cards.update { l -> l.map { if (it.id == old.id) it.copy(waiting = false) else it } } }
         }
 
         var dead: String? = null
-        val ear = OnlineEar(prefs0.earKey, prefs0.from, prefs0.name, url = earUrl ?: OnlineEar.URL, model = earModel ?: OnlineEar.MODEL, log = ::debug, hear = object : OnlineEar.Listener {
+        val ear = OnlineEar(prefs0.earKey, prefs0.from, prefs0.name, url = earUrl ?: OnlineEar.URL, model = earModel ?: OnlineEar.MODEL, apart = prefs0.voices, log = ::debug, hear = object : OnlineEar.Listener {
             override fun partial(turn: Int, text: String) {
                 val direct = Settings.prefs.value.direct
                 val n = synchronized(flow) { flow.partial(turn, text, now()); flow.words }
-                live.update { it.copy(words = n, talking = true, notice = "", heard = text, saying = if (direct) text else "") }
+                val plain = Voices.plain(text)
+                live.update { it.copy(words = n, talking = true, notice = "", heard = plain, saying = if (direct) plain else "") }
             }
             override fun final(turn: Int, text: String) {
-                debug("final: $text")
+                val plain = Voices.plain(text)
+                debug("final: ${Voices.script(text)}")
                 val p = Settings.prefs.value
                 val n = synchronized(flow) {
                     val before = if (p.direct) flow.over() else null // Said before the change of mode: shown first.
-                    val fresh = flow.final(turn, text, now(), Words.mentions(text, p.name))
+                    val fresh = flow.final(turn, text, now(), Words.mentions(plain, p.name))
                     if (p.direct) { before?.let(::line); flow.over(); line(fresh) }
                     flow.words
                 }
-                live.update { it.copy(words = n, talking = false, heard = text.ifEmpty { it.heard }, saying = "") }
+                live.update { it.copy(words = n, talking = false, heard = plain.ifEmpty { it.heard }, saying = "") }
             }
             override fun trouble(message: String?, fatal: Boolean) {
                 debug("ear: $message")
@@ -145,7 +147,8 @@ class ListenService : Service() {
 
         var seen: String? = null // The last summary, for the next one.
         var seenAt = 0.0
-        fun summarise(text: String) {
+        fun summarise(passage: String) {
+            val text = Voices.script(passage)
             val p = Settings.prefs.value
             val id = System.nanoTime()
             val before = seen?.takeIf { now() - seenAt < FORGET }
@@ -171,7 +174,7 @@ class ListenService : Service() {
             val batch = mutableListOf(lines.poll() ?: return)
             while (batch.sumOf { Words.count(it.original) } < 60) batch += lines.peek()?.takeIf { it.from == batch[0].from && it.to == batch[0].to }?.also { lines.poll() } ?: break
             val p = Settings.prefs.value
-            val one = batch[0].copy(original = batch.joinToString(" ") { it.original }, forYou = batch.any { it.forYou })
+            val one = batch[0].copy(original = Voices.join(batch.map { it.original }), forYou = batch.any { it.forYou })
             val rest = batch.drop(1).map { it.id }.toSet()
             fun show(text: String, waiting: Boolean) = cards.update { l -> l.filter { it.id !in rest }.map { if (it.id == one.id) one.copy(text = text, waiting = waiting) else it } }
             val t0 = System.nanoTime()
@@ -181,7 +184,7 @@ class ListenService : Service() {
             debug("direct lines=${batch.size} first=${b.first}ms in ${ms}ms (${b.where}), waiting=${lines.size}: ${one.original} > $text")
             show(text, false)
             live.update { works(it).copy(stats = t("Traduction", "Translation", "Traducción") + " : ${"%.1f".format(b.first / 1000f)} s, ${"%.1f".format(ms / 1000f)} s (${b.where})") }
-            if (text.isNotEmpty() && Settings.prefs.value.voice) voice.say(text)
+            if (text.isNotEmpty() && Settings.prefs.value.voice) voice.say(Voices.plain(text))
         }
 
         /** What to do now: a passage to sum up, or null. */
@@ -309,7 +312,7 @@ class ListenService : Service() {
         fun addWords(id: Long) {
             val d = Dico.ready ?: return
             val card = cards.value.find { it.id == id && it.words.isEmpty() && it.from == Lang.ES && it.to == Lang.FR } ?: return
-            val found = d.teach(card.original, Carnet::skip)
+            val found = d.teach(Voices.plain(card.original), Carnet::skip)
             Carnet.offered(found)
             if (BuildConfig.DEBUG) Log.i(TAG, "words: " + found.joinToString { "${it.form} > ${it.word.withArticle} = ${it.word.fr}" })
             cards.update { l -> l.map { if (it.id == id) it.copy(words = found) else it } }

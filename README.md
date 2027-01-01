@@ -29,6 +29,7 @@ Translation apps give you every word, one after the other. At a table, that mean
 | **Keeps up with the table** | A summary every 15 seconds at the latest, even if nobody stops talking, and sooner at a pause. It never stops listening while it writes, and it remembers its last summary, so the story goes on. |
 | **Sums up, doesn't translate** | One or two sentences: the point, the dates, the prices, the punchline. "Pass the salt" is left out. |
 | **Or translates live** | Switch to *Live* and read every sentence with its translation, while they are still talking. |
+| **Tells voices apart** | Each voice gets a letter, so a summary knows better who did what. It can be switched off. |
 | **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
 | **Whispers** | With earphones in, it reads the summaries to you. |
 | **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
@@ -66,7 +67,7 @@ Until version 1.2 everything ran on the phone. It worked, but it heated the phon
 ## What it can't do
 
 - **A loud restaurant beats it.** With strong background noise, or far from the people, it misses words and guesses others.
-- **It mixes up who did what.** It hears words, not faces. Check anything that matters: a price, a time, a promise.
+- **It can mix up who did what.** Voices that talk at the same time, or only say a word, are hard to tell apart. Check anything that matters: a price, a time, a promise.
 - **Nothing works without the Internet.**
 - **The free quota has an end.** At the normal pace, Cloudflare's lasts a long meal; live mode uses it faster.
 

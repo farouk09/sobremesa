@@ -260,6 +260,37 @@ class OnlineTest {
         }
     }
 
+    @Test fun everyVoiceKeepsItsLetter() {
+        fun said(vararg w: Pair<String, String?>) = JSONObject().put("transcript", w.joinToString(" ") { it.first }).put("speaker_label", "B")
+            .put("words", org.json.JSONArray().apply { w.forEach { (t, who) -> put(JSONObject().put("text", t).apply { if (who != null) put("speaker", who) }) } })
+        val v = Voices()
+        val one = v.mark(1, said("Llego" to "B", "tarde." to "B", "Sí." to "PENDING", "¿Otra" to "A", "vez?" to null))
+        assertEquals("A : Llego tarde.\n? : Sí.\nB : ¿Otra\nA : vez?", Voices.script(one))
+        assertEquals("Llego tarde. Sí. ¿Otra vez?", Voices.plain(one))
+        assertEquals(5, Words.count(one))
+        // After a reconnection, A may be anybody.
+        assertEquals("C : Hola.", Voices.script(v.mark(2, said("Hola." to "A"))))
+        assertEquals("Hola a todos", Voices.script(v.mark(3, JSONObject().put("transcript", "Hola a todos"))))
+        assertEquals("A : uno dos\nB : tres", Voices.join(listOf("A : uno", "A : dos\nB : tres")))
+        assertEquals("uno dos", Voices.join(listOf("uno", "dos")))
+        assertEquals(listOf("Llego tarde", "¿Otra vez?"), Prompt.sentences("A : Llego tarde\nB : ¿Otra vez?"))
+
+        // Cut in the middle, the rest still has its voice; given back, nothing is lost.
+        val f = Flow(Pace.BALANCED)
+        f.partial(0, v.mark(1, JSONObject().put("transcript", "Llego tarde.")), 0.0); val first = taken(f.takeAll())
+        f.final(0, one, 1.0); f.giveBack(first, 1.5)
+        assertEquals("? : Llego tarde. Sí.\nB : ¿Otra\nA : vez?", Voices.script(taken(f.takeAll())))
+    }
+
+    @Test fun theVoicesAreAskedForOnlyWhenWanted() {
+        val urls = CopyOnWriteArrayList<String>()
+        server { _, r -> urls += r.url.toString(); MockResponse.Builder().code(503).build() }.use { s ->
+            for (on in listOf(false, true)) OnlineEar("k", Lang.ES, "", url = s.url("/").toString().replaceFirst("http", "ws"), apart = on, hear = Heard()).use { ear -> ear.send(ShortArray(2048)); until("call") { urls.any { ("speaker_labels" in it) == on } } }
+        }
+        val b = Brief("Farouk", Detail.NORMAL, Lang.ES, Lang.FR)
+        for (d in listOf(false, true)) { assertFalse("« A : »" in Prompt.system(b.copy(direct = d))); assertTrue("« A : »" in Prompt.system(b.copy(direct = d, voices = true))) }
+    }
+
     @Test fun aQuietVoiceIsRaisedAndALoudOneIsNotCrushed() {
         fun tone(level: Int) = ShortArray(512) { (level * kotlin.math.sin(it * .2)).toInt().toShort() }
         fun peak(a: ShortArray) = a.maxOf { kotlin.math.abs(it.toInt()) }

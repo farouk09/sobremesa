@@ -71,8 +71,8 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
     val prefs by Settings.prefs.collectAsState()
     // A live card already translated stays in one piece, so that nothing sits under the wrong sentence.
     val whole = card.direct && card.text.isNotEmpty() && !card.waiting && card.id !in lessons
-    val said = remember(card.id, card.original, whole) { if (whole) listOf(card.original) else Prompt.sentences(card.original) }
-    val lesson = lessons[card.id] ?: if (whole) Lesson(lines = listOf(card.text)) else Lesson()
+    val said = remember(card.id, card.original, whole) { if (whole) listOf(Voices.plain(card.original)) else Prompt.sentences(card.original) }
+    val lesson = lessons[card.id] ?: if (whole) Lesson(lines = listOf(Voices.plain(card.text))) else Lesson()
     val words = card.from == Lang.ES && card.to == Lang.FR
     var word by remember { mutableStateOf<String?>(null) }
     val speaker = rememberSpeaker()
@@ -83,7 +83,7 @@ fun PhraseScreen(card: Card, close: () -> Unit) {
             Top(t("Ce qu'ils ont dit", "What they said", "Lo que han dicho"), close)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 item {
-                    if (card.text.isNotEmpty() && lesson.lines.singleOrNull() != card.text) { Text(card.text, color = Tone.Sky, fontSize = 18.sp, lineHeight = 25.sp); Spacer(Modifier.height(10.dp)) }
+                    if (card.text.isNotEmpty() && lesson.lines.singleOrNull() != Voices.plain(card.text)) { Text(card.text, color = Tone.Sky, fontSize = 18.sp, lineHeight = 25.sp); Spacer(Modifier.height(10.dp)) }
                     if (words) { Text(t("Touche un mot pour voir son sens et sa conjugaison.", "Tap a word to see its meaning and its conjugation.", "Toca una palabra para ver su significado y su conjugación."), color = Tone.Lemon, fontSize = 15.sp) }
                     if (muted) { Spacer(Modifier.height(6.dp)); Text(t("Pour écouter une phrase pendant que je suis à table, branche tes écouteurs.", "To play a sentence while I am listening, plug in your earphones.", "Para oír una frase mientras escucho la mesa, conecta los auriculares."), color = Tone.Tomato, fontSize = 15.sp) }
                 }

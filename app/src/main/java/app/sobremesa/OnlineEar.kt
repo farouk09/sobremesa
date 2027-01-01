@@ -31,6 +31,8 @@ object Net {
 class OnlineEar(
     private val key: String, private val from: Lang, private val name: String,
     private val url: String = URL, private val model: String = MODEL, private val quietest: Double = .1,
+    /** Also tell the voices apart: see [Voices]. AssemblyAI charges a little more for it. */
+    private val apart: Boolean = false,
     private val log: (String) -> Unit = {}, private val hear: Listener,
 ) : AutoCloseable {
     interface Listener {
@@ -57,6 +59,7 @@ class OnlineEar(
     /** The sentence being said, for each session: an old one may still be ending while the next has begun. */
     private val open = mutableMapOf<Int, Pair<Int, String>>()
     private var leaving = 0
+    private val voices = Voices()
     private val ended = CountDownLatch(1)
 
     private fun request(): Request {
@@ -66,6 +69,7 @@ class OnlineEar(
             .addQueryParameter("language_codes", JSONArray().put(from.locale.language).toString())
             .addQueryParameter("prompt", "Casual family dinner conversation in ${from.locale.getDisplayLanguage(java.util.Locale.ENGLISH)}. Several people around a table, some of them far from the microphone.")
             .addQueryParameter("inactivity_timeout", "30") // The session is paid for as long as it is open.
+        if (apart) u.addQueryParameter("speaker_labels", "true")
         if (name.isNotBlank()) u.addQueryParameter("keyterms_prompt", JSONArray().put(name.trim().take(50)).toString())
         return Request.Builder().url(u.build()).header("Authorization", Net.key(key)).build()
     }
@@ -132,7 +136,7 @@ class OnlineEar(
                 }
                 "Turn" -> {
                     val id = mine * 100_000 + m.optInt("turn_order")
-                    val text = m.optString("transcript").trim()
+                    val text = voices.mark(mine, m)
                     if (mine == session && text.isNotEmpty()) understood(m)
                     if (m.optBoolean("end_of_turn")) { open.remove(mine); ({ hear.final(id, text) }) }
                     else if (text.isNotEmpty()) { open[mine] = id to text; ({ hear.partial(id, text) }) } else null

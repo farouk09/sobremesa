@@ -39,6 +39,8 @@ En haut de l'écran, tu choisis, même pendant l'écoute :
 - ***Résumé*** te dit l'essentiel.
 - ***Direct*** affiche ce qu'ils disent au fur et à mesure, puis la traduction de chaque phrase dès qu'elle est finie. Avec *Voix activée* et des écouteurs, tu l'entends. Touche une phrase pour voir ses mots.
 
+En *Direct*, une lettre (A, B, C) dit quelle voix parle, et « ? » une voix que l'application n'a pas reconnue. C'est moins sûr quand les gens parlent en même temps ou ne disent qu'un mot.
+
 *Direct* donne beaucoup plus à lire, et consomme plus vite le quota gratuit.
 
 ## Apprendre avec ce qu'ils disent
@@ -58,4 +60,5 @@ Les mots et les conjugaisons viennent d'un vrai dictionnaire, seulement de l'esp
 | Ils sont trop nombreux | *Rythme des résumés* : *Patient* |
 | Il parle trop | *Très court* |
 | Il rate les voix lointaines | Pose le téléphone au milieu de la table |
+| Ton crédit AssemblyAI part trop vite | Désactive *Distinguer les voix* |
 | Tu veux savoir d'où vient une erreur | *Montrer l'original et les temps* |
