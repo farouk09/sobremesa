@@ -49,7 +49,7 @@ You need Android 13, an Internet connection, and two free keys. Count about 115 
 
 | Phone tried | First words of a summary | Whole summary |
 |---|---|---|
-| Galaxy S23 Ultra, on Wi-Fi in Spain | 0.2 to 0.9 seconds | 0.5 to 1.3 seconds |
+| Galaxy S23 Ultra, on Wi-Fi in Spain | 0.2 to 0.9 seconds | 0.5 to 2.2 seconds |
 
 Measured from the moment the text leaves, on a recorded Spanish dinner, with Cloudflare's free quota.
 
