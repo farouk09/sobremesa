@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="docs/media/sobremesa.mp4"><img src="docs/media/demo.gif" width="800" alt="People talk in Spanish around a table. The phone listens while they talk, then shows a short summary in English."></a>
+<a href="https://youtu.be/DCunhI7z3Eo"><img src="docs/media/demo.gif" width="800" alt="People talk in Spanish around a table. The phone listens while they talk, then shows a short summary in English."></a>
 
 # Sobremesa
 
@@ -8,7 +8,7 @@
 
 Put your phone on the table. It listens to a conversation in a language you don't speak and tells you every few seconds, in one or two sentences, what it is about.
 
-[Download for Android](https://github.com/farouk09/sobremesa/releases/latest) · [Watch the film](docs/media/sobremesa.mp4) · [Français](README.fr.md) · [Español](README.es.md)
+[Download for Android](https://github.com/farouk09/sobremesa/releases/latest) · [Watch the film](https://youtu.be/DCunhI7z3Eo) · [Français](README.fr.md) · [Español](README.es.md)
 
 ![Version](https://img.shields.io/github/v/release/farouk09/sobremesa?color=17329B&label=version) ![Android 13+](https://img.shields.io/badge/Android-13%2B-17329B) ![Licence](https://img.shields.io/badge/licence-Apache--2.0-17329B)
 
