@@ -53,7 +53,7 @@ object Carnet {
             flow.value = o.getJSONArray("notes").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.map {
                 Note(it.getString("id"), it.getString("front"), it.getString("back"), it.optString("detail"), Lang.entries.find { l -> l.name == it.optString("lang") } ?: Lang.ES, it.optInt("step"), it.optLong("due"), it.optString("key"), it.optLong("dinner"), it.optBoolean("auto"))
             }
-            o.getJSONArray("known").let { a -> repeat(a.length()) { known += a.getString(it) } }
+            o.getJSONArray("known").let { a -> repeat(a.length()) { known += a.getString(it).let { k -> if (k.startsWith("#")) k else trace(k) } } }
         } catch (e: Exception) {
             // Keep the unreadable file aside rather than overwriting somebody's notes.
             Log.e(ListenService.TAG, "carnet", e); file.baseFile.copyTo(File(c.filesDir, "carnet-illisible.json"), overwrite = true)
@@ -70,16 +70,18 @@ object Carnet {
 
     @Synchronized fun toggle(n: Note) { flow.value = if (flow.value.any { it.id == n.id }) flow.value.filter { it.id != n.id } else flow.value + n; save() }
     @Synchronized fun answer(id: String, ok: Boolean) { flow.value = flow.value.map { if (it.id == id) it.answered(ok, System.currentTimeMillis()) else it }; save() }
-    @Synchronized fun knows(w: Word) { known += w.key; flow.value = flow.value.filter { it.id != w.key }; save() }
+    @Synchronized fun knows(w: Word) { known += trace(w.key); flow.value = flow.value.filter { it.id != w.key }; save() }
     /** Adds what the app chose, except what is already there or was once refused. Returns how many are new. */
     @Synchronized fun collect(l: List<Note>): Int {
-        val new = l.filter { n -> n.id !in known && refused(n) !in known && flow.value.none { it.id == n.id || it.key.isNotEmpty() && it.lang == n.lang && it.key.equals(n.key, true) } }
+        val new = l.filter { n -> trace(n.id) !in known && refused(n) !in known && flow.value.none { it.id == n.id || it.key.isNotEmpty() && it.lang == n.lang && it.key.equals(n.key, true) } }
         if (new.isNotEmpty()) { flow.value += new; save() }
         return new.size
     }
     /** Gone for good: the app will not choose it again. */
-    @Synchronized fun refuse(n: Note) { known += n.id; if (n.key.isNotEmpty()) known += refused(n); flow.value = flow.value.filter { it.id != n.id }; save() }
-    private fun refused(n: Note) = "k:${n.lang}:${n.key.lowercase()}"
+    @Synchronized fun refuse(n: Note) { known += trace(n.id); if (n.key.isNotEmpty()) known += refused(n); flow.value = flow.value.filter { it.id != n.id }; save() }
+    private fun refused(n: Note) = trace("k:${n.lang}:${n.key.lowercase()}")
+    /** Enough to recognise a sentence that was removed, without keeping what somebody said. */
+    private fun trace(s: String) = "#" + java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
     /** What to review now: first what would be forgotten, then a few new ones. Never a pile that discourages. */
     fun session(notes: List<Note>, now: Long): List<Note> {

@@ -28,6 +28,6 @@ Add `--es direct on` for live mode. `--es earUrl ws://…` and `--es hostUrl htt
 
 - No model on the phone: it must stay cool and light.
 - A key never appears in a log, an error or a web address.
-- Conversations are never written to disk.
-- What the app teaches comes from a dictionary, not from a model.
+- Sound is never written to disk. What was said is kept only in the dinners and the notebook, on the phone, and the user can delete it.
+- The meaning and the conjugation of a word come from a dictionary, not from a model. The sentences of the notebook are chosen and translated by a model, and the app says so.
 - Every text of the interface goes through `t("français", "English", "español")`.

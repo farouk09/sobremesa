@@ -1,6 +1,6 @@
 # Installer Sobremesa (exemple : Galaxy S23 Ultra)
 
-1. **Télécharge l'APK sur le téléphone.** Ouvre https://github.com/farouk09/sobremesa/releases/latest dans Chrome et touche `sobremesa.apk`. Si la page est introuvable, le dépôt est encore privé : connecte-toi d'abord à GitHub.
+1. **Télécharge l'APK sur le téléphone.** Ouvre https://github.com/farouk09/sobremesa/releases/latest dans Chrome et touche `sobremesa.apk`.
 2. **Ouvre le fichier.** Android demande si Chrome peut installer des applications : touche *Paramètres*, active l'autorisation pour Chrome, puis reviens en arrière et touche *Installer*.
 3. **Si l'installation est bloquée**, désactive un instant *Paramètres > Sécurité et confidentialité > Bloqueur automatique*, installe, puis réactive-le. Ce réglage protège le téléphone contre les applications venues d'ailleurs : ne le laisse pas coupé.
 4. **Crée tes deux clés gratuites** (voir ci-dessous), colle-les dans l'application et touche *Essayer mes clés*.

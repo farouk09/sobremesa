@@ -2,6 +2,7 @@ package app.sobremesa
 
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -56,7 +57,7 @@ class ListenService : Service() {
         if (intent?.action == STOP) {
             listening = false
             when (live.value.phase) {
-                Phase.OFF -> stopSelf(startId)
+                Phase.OFF -> if (busy.get() == 0) stopSelf(startId)
                 Phase.LOADING -> {}
                 Phase.ON -> live.update { it.copy(phase = Phase.STOPPING, talking = false) }
                 Phase.STOPPING -> brain?.close() // Second press: do not wait for the last summary.
@@ -70,6 +71,7 @@ class ListenService : Service() {
         }
         if (live.value.phase != Phase.OFF) return START_NOT_STICKY
         listening = true
+        busy.incrementAndGet()
         live.value = Live(Phase.LOADING, t("Je prépare l'écoute", "Getting ready to listen", "Me preparo para escuchar"))
         val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sobremesa:listen").apply { acquire(8 * 3600_000L) }
         val wav = if (BuildConfig.DEBUG) intent?.getStringExtra("wav") else null
@@ -80,17 +82,27 @@ class ListenService : Service() {
                 Log.e(TAG, "session", t)
                 error = if (t is SettingsError) t.message else t("L'écoute s'est arrêtée : ${t.message ?: t.javaClass.simpleName}", "Listening stopped: ${t.message ?: t.javaClass.simpleName}", "La escucha se ha parado: ${t.message ?: t.javaClass.simpleName}")
             }
-            Handler(Looper.getMainLooper()).post {
+            val last = tidy; tidy = null
+            val main = Handler(Looper.getMainLooper())
+            main.post {
                 listening = false
-                if (wake.isHeld) wake.release()
-                stopForeground(STOP_FOREGROUND_REMOVE)
                 live.value = Live(error = error ?: live.value.error)
                 level.value = 0f
-                stopSelf()
+                if (last != null) getSystemService(NotificationManager::class.java).notify(1, note(tidying = true))
+            }
+            // The table is free again, but Android must not freeze the app before the title and the last sentences are there.
+            last?.join(60_000)
+            main.post {
+                if (wake.isHeld) wake.release()
+                if (busy.decrementAndGet() == 0) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             }
         }
         return START_NOT_STICKY
     }
+
+    /** Sessions that still have something to do, and what the last one left to do. */
+    private val busy = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile private var tidy: Thread? = null
 
     /** The sound leaves without a break, and the summaries are written meanwhile. Nothing is computed on the phone. */
     private fun session(wav: String?) {
@@ -282,7 +294,7 @@ class ListenService : Service() {
             b.close()
             Dinners.save()
             // The table is free again at once: the notebook and the title come a few seconds later.
-            thread(name = "after-dinner", isDaemon = true) { picker.use { nameDinner(dinner); it.finish(Settings.prefs.value) } }
+            tidy = thread(name = "after-dinner", isDaemon = true) { picker.use { nameDinner(dinner); it.finish(Settings.prefs.value) } }
             voice.close()
             if (work.isAlive) work.join(5_000)
             cards.update { l -> if (l.none { it.waiting }) l else l.map { it.copy(waiting = false) } }
@@ -297,12 +309,12 @@ class ListenService : Service() {
         runCatching { OnlineBrain { hostUrl ?: it.url }.use { b -> Prompt.parseTitle(b.plain(Prompt.title(said, p.to), p)) }.takeIf { it.isNotEmpty() }?.let { Dinners.name(id, it) } }.onFailure { Log.w(TAG, "title", it) }
     }
 
-    private fun note(): Notification {
+    private fun note(tidying: Boolean = false): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, ListenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, App.CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(t("Sobremesa écoute la table", "Sobremesa is listening to the table", "Sobremesa está escuchando la mesa"))
-            .setContentIntent(open).setOngoing(true)
-            .addAction(Notification.Action.Builder(null, t("Arrêter", "Stop", "Parar"), stop).build()).build()
+        return Notification.Builder(this, App.CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentIntent(open).setOngoing(true)
+            .setContentTitle(if (tidying) t("Sobremesa range le dîner", "Sobremesa is putting the dinner away", "Sobremesa está guardando la cena") else t("Sobremesa écoute la table", "Sobremesa is listening to the table", "Sobremesa está escuchando la mesa"))
+            .apply { if (!tidying) addAction(Notification.Action.Builder(null, t("Arrêter", "Stop", "Parar"), stop).build()) }.build()
     }
 
     override fun onDestroy() { listening = false; super.onDestroy() }

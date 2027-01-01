@@ -12,11 +12,16 @@ object Words {
         .replace("ou", "u").replace("oo", "u").replace("ph", "f").replace("qu", "k").replace(Regex("[cq]"), "k").replace('y', 'i').replace("h", "").replace(Regex("(.)\\1+"), "$1")
 
     private fun same(w: String, name: String): Boolean {
-        // A short name is close to too many words (Ali, allí): it must be written exactly.
-        if (name.length < 5) return plain(w) == name
+        // A short name is close to too many words (Ali, allí): only another way to write it counts (Anna, Ana).
+        if (name.length < 5) return plain(w).let { it == name || it.length >= 3 && short(it) == short(name) }
         val a = sound(w); val n = sound(name)
+        // Another last vowel is another word: Clara, claro; Julie, Julio.
+        if (a.length == n.length && a != n && a.dropLast(1) == n.dropLast(1) && a.last() in VOWELS && n.last() in VOWELS) return false
         return a == n || n.length >= 5 && abs(a.length - n.length) <= 1 && a.firstOrNull() == n[0] && distance(a, n) <= 1
     }
+
+    private fun short(s: String) = s.replace("nn", "n").replace("mm", "m").replace("th", "t").replace("ck", "k").replace('c', 'k')
+    private const val VOWELS = "aeiou"
 
     /** Speech recognition often misspells a foreign first name, so near misses count. */
     fun mentions(text: String, name: String) = places(text, name).isNotEmpty()
@@ -31,7 +36,9 @@ object Words {
         val l = text.split(' ', '\n')
         return places(text, name).any { i ->
             val before = l.getOrNull(i - 1)
-            (before == null || before.lastOrNull() in STOPS || plain(before) in HEY) && (i == l.lastIndex || l[i].last() in STOPS || l[i + 1].firstOrNull() in STOPS)
+            val opens = i < 2 || l[i - 2].lastOrNull() in STOPS // « Venga Farouk » calls him, « que venga Farouk » does not.
+            val list = !opens && before?.firstOrNull()?.isUpperCase() == true && l.getOrNull(i + 1)?.firstOrNull()?.isUpperCase() == true && l[i].last() == ',' // « Vienen Ana, Farouk, Luis… »
+            !list && (before == null || before.lastOrNull() in STOPS || opens && plain(before) in HEY) && (i == l.lastIndex || l[i].last() in STOPS || l[i + 1].firstOrNull() in STOPS)
         }
     }
     private val STOPS: Set<Char?> = ",.;:!?…".toSet()

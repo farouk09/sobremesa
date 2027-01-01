@@ -13,11 +13,12 @@ class LogicTest {
         for (w in listOf("Farouk", "Faruk", "Farruk", "Faruc", "farouk.", "¿Farouk?", "Farouq")) assertTrue(w, Words.mentions("oye $w ven", "Farouk"))
         assertTrue(Words.mentions("Ana, ven", "Ana")); assertFalse(Words.mentions("una casa", "Ana")); assertFalse(Words.mentions("Marta viene", "Mario"))
         assertTrue(Words.mentions("Lou, viens", "Lou") && Words.mentions("Hi Ann!", "Ann") && Words.mentions("José, ven", "Jose")); assertFalse(Words.mentions("está allí", "Ali"))
+        assertTrue(Words.mentions("Ana, ven", "Anna") && Words.mentions("Teo, ven", "Théo")); for ((s, n) in listOf("Claro, vamos" to "Clara", "María, ven" to "Marie", "Julio, ven" to "Julie")) assertFalse(s, Words.mentions(s, n))
     }
 
     @Test fun talkingAboutSomebodyIsNotTalkingToThem() {
-        for (s in listOf("Farouk, ¿a ti te gusta el pescado?", "¿Quieres pan, Farouk?", "Oye Farouk, ven.", "Mira. Farouk, prueba esto", "¿Farouk?", "Hallo Farouk, komm.", "Hello Farouk, sit down.", "Bonjour Farouk !", "Ciao Farouk, vieni.")) assertTrue(s, Words.calls(s, "Farouk"))
-        for (s in listOf("Ayer fui con Farouk al mercado.", "A Farouk le gusta el pescado.", "Dile a Farouk que venga.", "Farouk es muy simpático.", "Viene Carmen y Farouk.", "Ho visto Anna e Farouk.", "¿Quieres pan, Antonio?")) assertFalse(s, Words.calls(s, "Farouk"))
+        for (s in listOf("Farouk, ¿a ti te gusta el pescado?", "¿Quieres pan, Farouk?", "Oye Farouk, ven.", "Mira. Farouk, prueba esto", "¿Farouk?", "Hallo Farouk, komm.", "Hello Farouk, sit down.", "Bonjour Farouk !", "Ciao Farouk, vieni.", "Venga Farouk, come.", "Mira, Farouk, ven.")) assertTrue(s, Words.calls(s, "Farouk"))
+        for (s in listOf("Ayer fui con Farouk al mercado.", "A Farouk le gusta el pescado.", "Dile a Farouk que venga.", "Farouk es muy simpático.", "Viene Carmen y Farouk.", "Ho visto Anna e Farouk.", "Que venga Farouk.", "Kennst du Farouk?", "Vienen Ana, Farouk, Luis y Marta.", "¿Quieres pan, Antonio?")) assertFalse(s, Words.calls(s, "Farouk"))
     }
 
     @Test fun theWriterOnlyLearnsTheNameWhenItWasSaid() {
@@ -72,9 +73,15 @@ class LogicTest {
             // Asked for, then the app is killed: still a new dinner.
             Dinners.init(dir, 2 * day + 3 * h); assertTrue(ListenService.cards.value.isEmpty()); Dinners.begin(2 * day + 3 * h); assertTrue(ListenService.cards.value.isEmpty())
             // Going back to an old dinner is a choice: listening goes on with it.
-            Dinners.resume(first.id); Dinners.begin(5 * day); assertEquals(2, ListenService.cards.value.size); assertEquals(first.id, Dinners.now.value.id)
+            Dinners.resume(first.id, 5 * day); Dinners.begin(5 * day)
+            // The microphone failed, or the app was killed: it is still the dinner that was chosen. The next day, it is another one.
+            Dinners.begin(5 * day + 1); ListenService.cards.value = emptyList(); Dinners.init(dir, 5 * day + h); Dinners.begin(5 * day + h); assertEquals(2, ListenService.cards.value.size); assertEquals(first.id, Dinners.now.value.id)
             Dinners.name(Dinners.all.value.first().id, "Plus tard"); assertEquals(listOf("Plus tard", "La baignoire"), Dinners.all.value.map { it.title })
-            Dinners.delete(first.id); assertTrue(ListenService.cards.value.isEmpty()); assertEquals(listOf("trois"), Dinners.cards(Dinners.all.value.single().id).map { it.text })
+            Dinners.begin(6 * day); assertTrue(ListenService.cards.value.isEmpty())
+            // A new dinner asked for, begun a little later, then the app is killed: that dinner comes back.
+            Dinners.begin(6 * day + h); ListenService.cards.value = listOf(card(6 * day + h + 1, "quatre")); Dinners.save(); val id = Dinners.now.value.id
+            ListenService.cards.value = emptyList(); Dinners.init(dir, 6 * day + 2 * h); assertEquals(listOf("quatre"), ListenService.cards.value.map { it.text }); Dinners.delete(id)
+            Dinners.resume(first.id, 7 * day); Dinners.delete(first.id); assertTrue(ListenService.cards.value.isEmpty()); assertEquals(listOf("trois"), Dinners.cards(Dinners.all.value.single().id).map { it.text })
         } finally { dir.deleteRecursively(); ListenService.cards.value = emptyList() }
     }
 

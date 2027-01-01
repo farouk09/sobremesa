@@ -39,41 +39,41 @@ object Dinners {
             runCatching { f.useLines { head(JSONObject(it.first())) } }.onFailure { Log.e(ListenService.TAG, "dinner ${f.name}", it) }.getOrNull()
         }.sortedByDescending { it.id }
         // The app was closed for a moment: the table is still the same, unless the user had just asked for a new dinner.
-        val last = runCatching { File(d, LAST).readText().toLong() }.getOrNull()
-        val open = flow.value.find { it.id == last } ?: if (last == null) flow.value.maxByOrNull { it.end } else null
-        chosen = false
+        val mark = runCatching { File(d, LAST).readText().trim().split(' ').map { it.toLong() } }.getOrNull()
+        val last = mark?.firstOrNull()
+        val open = if (last == null) flow.value.maxByOrNull { it.end } else flow.value.find { it.id == last }
+        chosen = mark?.getOrNull(1) ?: 0
         now_.value = Dinner(if (open == null && last != null && time - last in 0 until GAP) last else time)
-        if (open != null && time - open.end < GAP) show(open)
+        if (open != null && time - maxOf(open.end, chosen) < GAP) show(open, chosen)
     }
 
-    /** The user went back to this dinner: its age does not matter. */
-    private var chosen = false
+    /** When the user went back to this dinner, or 0. However old it is, it stays on the table for some hours from then on. */
+    private var chosen = 0L
 
-    private fun show(d: Dinner) { val l = if (d.count > 0) cards(d.id) else emptyList(); now_.value = d; ListenService.cards.value = l; runCatching { File(dir, LAST).writeText("${d.id}") } }
+    private fun show(d: Dinner, at: Long = 0) { val l = if (d.count > 0) cards(d.id) else emptyList(); now_.value = d; ListenService.cards.value = l; mark(at) }
+    /** Remembers which dinner is on the table, in case the app is closed. */
+    private fun mark(at: Long) { chosen = at; runCatching { File(dir, LAST).writeText("${now_.value.id} $at") } }
 
     private fun file(id: Long) = File(dir, "$id$EXT")
     private fun head(o: JSONObject) = Dinner(o.getLong("id"), o.getLong("end"), o.optString("title"), o.optInt("count"))
 
     /** Just before listening: after some hours it is another dinner, even if nobody said so. */
     @Synchronized fun begin(time: Long = System.currentTimeMillis()) {
-        if (chosen) { chosen = false; return }
         val last = ListenService.cards.value.lastOrNull()?.time
-        if (last == null) now_.update { if (it.count == 0) Dinner(time) else it } else if (time - last >= GAP) fresh(time)
+        if (last == null) { if (now_.value.count == 0) { now_.value = Dinner(time); mark(0) } } else if (time - maxOf(last, chosen) >= GAP) fresh(time)
     }
 
     /** An empty table. The dinner before it stays in the list. */
     @Synchronized fun fresh(time: Long = System.currentTimeMillis()) {
         save()
-        chosen = false
         show(Dinner(maxOf(time, now_.value.id + 1)))
     }
 
     /** Goes on with an earlier dinner. */
-    @Synchronized fun resume(id: Long) {
+    @Synchronized fun resume(id: Long, time: Long = System.currentTimeMillis()) {
         save()
         val d = flow.value.find { it.id == id } ?: return
-        if (id != now_.value.id) show(d)
-        chosen = true
+        if (id != now_.value.id) show(d, time) else mark(time)
     }
 
     @Synchronized fun cards(id: Long): List<Card> = if (id == now_.value.id && ListenService.cards.value.isNotEmpty()) ListenService.cards.value else try {
@@ -105,7 +105,7 @@ object Dinners {
         return true
     }
 
-    @Synchronized fun name(id: Long, title: String) { 
+    @Synchronized fun name(id: Long, title: String) {
         if (id == now_.value.id) { now_.update { it.copy(title = title) }; save() }
         else flow.value.find { it.id == id }?.let { d -> cards(id).takeIf { it.isNotEmpty() }?.let { write(d.copy(title = title), it) } }
     }
