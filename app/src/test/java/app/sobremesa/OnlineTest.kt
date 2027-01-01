@@ -128,7 +128,9 @@ class OnlineTest {
                 override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send("""{"type":"Begin","configuration":{"model":"m"}}""") }
                 override fun onMessage(webSocket: WebSocket, bytes2: ByteString) {
                     assertEquals(3072, bytes2.size)
-                    if (bytes.addAndGet(bytes2.size) == 3072 && n == 0) { webSocket.send(turn(0, "hola qué", false)); webSocket.cancel() }
+                    val frames = bytes.addAndGet(bytes2.size) / 3072
+                    if (n == 0 && frames == 1) webSocket.send(turn(0, "hola qué", false))
+                    if (n == 0 && frames == 6) webSocket.cancel() // Later: a message still on its way would be lost with the connection.
                 }
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     sent += text
