@@ -28,16 +28,21 @@ class Voices {
         private const val UNKNOWN = '\uE000'
         private const val FIRST = '\uE001'
         private val TAGS = UNKNOWN..FIRST + 25
-        private val LABEL = Regex("(?m)^([A-Z?]) : ")
+        private val LABEL = Regex("(?m)^\\s*[*]*([A-Z?])[*]*[ \u00a0\u202f]?:[*]*[ \u00a0\u202f]+")
 
-        /** One line for each change of voice; the text alone when no voice is known. */
+        /** One line for each change of voice, « ? » for one that was not recognised; the text alone without any voice. */
         fun script(text: String): String {
             val words = text.split(' ').filter { it.isNotEmpty() }
-            if (words.none { it[0] in TAGS && it[0] != UNKNOWN }) return plain(text)
+            if (words.none { it[0] in TAGS }) return plain(text)
             val lines = mutableListOf<Pair<Char, MutableList<String>>>()
             for (w in words) {
                 val who = if (w[0] in TAGS && w[0] != UNKNOWN) 'A' + (w[0] - FIRST) else '?'
-                if (lines.lastOrNull()?.first != who) lines += who to mutableListOf()
+                if (lines.lastOrNull()?.first != who) {
+                    // A doubtful word in the middle of somebody's sentence is theirs.
+                    val n = lines.size
+                    if (n > 1 && lines[n - 1].first == '?' && lines[n - 2].first == who && lines[n - 2].second.last().last() !in ".!?…") lines[n - 2].second += lines.removeAt(n - 1).second
+                    else lines += who to mutableListOf()
+                }
                 lines.last().second += plain(w)
             }
             return lines.joinToString("\n") { (who, l) -> "$who : " + l.joinToString(" ") }
@@ -52,6 +57,9 @@ class Voices {
             }
             return out.joinToString("\n")
         }
+
+        /** What the writer answered, with its letters written our way. */
+        fun tidy(s: String) = s.replace(LABEL) { "${it.groupValues[1]} : " }
 
         /** Only what was said. */
         fun plain(s: String) = s.filter { it !in TAGS }.replace(LABEL, "")

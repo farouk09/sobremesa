@@ -268,6 +268,9 @@ class OnlineTest {
         assertEquals("A : Llego tarde.\n? : Sí.\nB : ¿Otra\nA : vez?", Voices.script(one))
         assertEquals("Llego tarde. Sí. ¿Otra vez?", Voices.plain(one))
         assertEquals(5, Words.count(one))
+        assertEquals("? : Sí.", Voices.script(v.mark(1, said("Sí." to "PENDING"))))
+        assertEquals("A : Vi a Rosa ayer.", Voices.script(v.mark(1, said("Vi" to "B", "a" to "B", "Rosa" to "PENDING", "ayer." to "B"))))
+        assertEquals("A : Late.\nB : Again?", Voices.tidy("**A:** Late.\nB\u00a0: Again?")); assertEquals("Late. Again?", Voices.plain("A: Late. Again?"))
         // After a reconnection, A may be anybody.
         assertEquals("C : Hola.", Voices.script(v.mark(2, said("Hola." to "A"))))
         assertEquals("Hola a todos", Voices.script(v.mark(3, JSONObject().put("transcript", "Hola a todos"))))
@@ -288,6 +291,7 @@ class OnlineTest {
             for (on in listOf(false, true)) OnlineEar("k", Lang.ES, "", url = s.url("/").toString().replaceFirst("http", "ws"), apart = on, hear = Heard()).use { ear -> ear.send(ShortArray(2048)); until("call") { urls.any { ("speaker_labels" in it) == on } } }
         }
         val b = Brief("Farouk", Detail.NORMAL, Lang.ES, Lang.FR)
+        for (l in Lang.entries) assertEquals(4, Prompt.examples(b.copy(from = l, voices = true))[0].first.removePrefix("Nouveau passage :\n").lines().size)
         for (d in listOf(false, true)) { assertFalse("« A : »" in Prompt.system(b.copy(direct = d))); assertTrue("« A : »" in Prompt.system(b.copy(direct = d, voices = true))) }
     }
 

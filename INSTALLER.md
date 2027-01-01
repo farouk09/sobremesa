@@ -10,7 +10,7 @@
 
 Tout se calcule sur Internet : le téléphone ne chauffe pas et il n'y a rien à télécharger. En échange, **le son et le texte partent sur Internet**. Dis-le aux autres. Compte environ 115 Mo par heure d'écoute.
 
-1. **Reconnaître la parole : AssemblyAI.** Crée un compte sur https://www.assemblyai.com et copie ta clé. Les 50 $ offerts couvrent environ 140 heures. Avec un compte gratuit, AssemblyAI peut utiliser le son pour entraîner ses modèles ; seul un compte payant permet de le refuser.
+1. **Reconnaître la parole : AssemblyAI.** Crée un compte sur https://www.assemblyai.com et copie ta clé. Les 50 $ offerts couvrent environ 105 heures, ou 140 sans *Distinguer les voix*. Avec un compte gratuit, AssemblyAI peut utiliser le son pour entraîner ses modèles ; seul un compte payant permet de le refuser.
 2. **Écrire les résumés : Cloudflare.** Crée un compte sur https://dash.cloudflare.com, ouvre *Workers AI > Use REST API*, crée le jeton proposé, puis copie le jeton et l'*Account ID*. Le quota gratuit de chaque jour couvre un long repas.
 
 Tu peux ajouter une clé Groq ou Gemini : elle prend le relais si Cloudflare ne répond pas ou si son quota est épuisé. Le bouton *Essayer mes clés* dit si tout marche, et en combien de temps.
@@ -39,7 +39,7 @@ En haut de l'écran, tu choisis, même pendant l'écoute :
 - ***Résumé*** te dit l'essentiel.
 - ***Direct*** affiche ce qu'ils disent au fur et à mesure, puis la traduction de chaque phrase dès qu'elle est finie. Avec *Voix activée* et des écouteurs, tu l'entends. Touche une phrase pour voir ses mots.
 
-En *Direct*, une lettre (A, B, C) dit quelle voix parle, et « ? » une voix que l'application n'a pas reconnue. C'est moins sûr quand les gens parlent en même temps ou ne disent qu'un mot.
+En *Direct*, une lettre (A, B, C) dit quelle voix parle, et « ? » une voix que l'application n'a pas reconnue. Après une coupure d'Internet, les lettres changent. C'est moins sûr quand les gens parlent en même temps ou ne disent qu'un mot.
 
 *Direct* donne beaucoup plus à lire, et consomme plus vite le quota gratuit.
 

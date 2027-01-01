@@ -157,7 +157,7 @@ class ListenService : Service() {
                 cards.update { l -> if (l.any { it.id == id }) l.map { if (it.id == id) card.copy(time = it.time) else it } else (l + card).takeLast(KEEP) }
             }
             val t0 = System.nanoTime()
-            val raw = try { b.sum(text, before, p.brief, p) { part -> Prompt.shown(part, p.name.trim())?.let(::show) } }
+            val raw = try { b.sum(text, before, p.brief.copy(voices = prefs0.voices), p) { part -> Prompt.shown(part, p.name.trim())?.let(::show) } }
                 catch (t: Throwable) { cards.update { l -> l.filter { it.id != id } }; throw t }
             val ms = (System.nanoTime() - t0) / 1_000_000
             debug("summary words=${Words.count(text)} first=${b.first}ms in ${ms}ms (${b.where}) before=${before != null}: $text > $raw")
@@ -178,7 +178,7 @@ class ListenService : Service() {
             val rest = batch.drop(1).map { it.id }.toSet()
             fun show(text: String, waiting: Boolean) = cards.update { l -> l.filter { it.id !in rest }.map { if (it.id == one.id) one.copy(text = text, waiting = waiting) else it } }
             val t0 = System.nanoTime()
-            val text = try { b.translate(one.original, p.brief.copy(direct = true, from = one.from, to = one.to), p) { show(it.trim(), true) }.trim() }
+            val text = try { b.translate(one.original, p.brief.copy(direct = true, voices = prefs0.voices, from = one.from, to = one.to), p) { show(Voices.tidy(it.trim()), true) }.let { Voices.tidy(it.trim()) } }
                 catch (t: Throwable) { show("", true); lines.addFirst(one); throw t }
             val ms = (System.nanoTime() - t0) / 1_000_000
             debug("direct lines=${batch.size} first=${b.first}ms in ${ms}ms (${b.where}), waiting=${lines.size}: ${one.original} > $text")

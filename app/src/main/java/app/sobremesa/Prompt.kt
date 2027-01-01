@@ -66,7 +66,9 @@ Aucun commentaire. Tout est en $to, sauf les codes RIEN et « Pour toi : ».
         if (b.direct) return listOf(0, 3, 1, 5).map { b.from.heard[it] to b.to.heard[it] }
         val h = b.from.heard; val t = b.to.told
         val call = b.name.trim().takeIf { it.isNotEmpty() }?.plus(",") ?: b.from.friend
-        return listOf(h[2] to if (b.detail == Detail.SHORT) t.carShort else t.car, h[5] to "RIEN", "$call ${h[3]}" to "Pour toi : ${t.you}").map { passage(it.first, null) to it.second }
+        // Two people, and an answer without their letters.
+        val car = if (b.voices) sentences(h[2]).withIndex().joinToString("\n") { (i, s) -> "${"AB"[i % 2]} : $s" } else h[2]
+        return listOf(car to if (b.detail == Detail.SHORT) t.carShort else t.car, h[5] to "RIEN", "$call ${h[3]}" to "Pour toi : ${t.you}").map { passage(it.first, null) to it.second }
     }
 
     /** Sentence by sentence, for someone who wants to learn from what was said. */
