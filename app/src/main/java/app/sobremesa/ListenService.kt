@@ -238,6 +238,7 @@ class ListenService : Service() {
                 val gain = Gain(mostGain)
                 var silenced = false
                 var ticks = 0
+                var loudest = 0
                 while (listening) {
                     src.read(pcm)
                     if (src.silenced != silenced) {
@@ -248,7 +249,8 @@ class ListenService : Service() {
                     if (silenced) continue
                     gain.apply(pcm)
                     ear.send(pcm)
-                    if (++ticks % 3 == 0) { val lvl = pcm.maxOf { abs(it.toInt()) } / 32768f; level.value = lvl }
+                    loudest = maxOf(loudest, pcm.maxOf { abs(it.toInt()) })
+                    if (++ticks % 6 == 0) { level.value = (loudest / 32768f * 25).toInt() / 25f; loudest = 0 }
                 }
             }
             // The user stopped, maybe right after a good story: finish what was heard.
@@ -293,8 +295,8 @@ class ListenService : Service() {
         var earUrl: String? = null
         var hostUrl: String? = null
         var earModel: String? = null
-        /** 1: the sound leaves as the microphone gives it. Not yet shown to help a recogniser on the Internet. */
-        var mostGain = 1f
+        /** How much a quiet voice is raised. Without it, AssemblyAI lost whole passages of a voice 30 dB lower. */
+        var mostGain = 8f
         /** Seconds after which the previous summary says nothing about what comes next. */
         private const val FORGET = 120.0
         val live = MutableStateFlow(Live())

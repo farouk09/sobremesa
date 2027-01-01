@@ -58,16 +58,17 @@ fun Modifier.tablecloth(check: Dp = 26.dp) = drawBehind {
 
 /**
  * The plate, seen from above. It fills up while people talk and empties when a summary is served,
- * so you can see that the app is waiting for the end of the story. Its rim trembles with the voices.
+ * so you can see that the app is listening. Its rim follows the voices, a few times a second and without an
+ * animation in between: redrawing the screen 120 times a second cost more than everything else together.
  */
 @Composable
 fun Plate(fill: Float, level: State<Float>, busy: Boolean, size: Dp, modifier: Modifier = Modifier, label: String? = null, onClick: (() -> Unit)? = null) {
-    val full by animateFloatAsState(fill.coerceIn(0f, 1f), spring(dampingRatio = .6f, stiffness = 90f), label = "fill")
-    val sound by animateFloatAsState(sqrt(level.value.coerceIn(0f, 1f)), tween(120), label = "level")
+    val full by animateFloatAsState(fill.coerceIn(0f, 1f), tween(200), label = "fill")
     val turn = if (busy) rememberInfiniteTransition(label = "busy").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "turn").value else 0f
     val tap = if (onClick != null) Modifier.clip(CircleShape).clickable(remember { MutableInteractionSource() }, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick) else Modifier
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
+            val sound = sqrt(level.value.coerceIn(0f, 1f)) // Read here, so that only the drawing is done again.
             val r = this.size.minDimension / 2
             val plate = r * .80f
             if (sound > .02f) {
