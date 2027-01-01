@@ -81,4 +81,4 @@ JDK 17 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has good first issues, such 
 
 ## Licence
 
-The code is [Apache-2.0](LICENSE). The dictionary comes from [Wiktionary](https://kaikki.org) and [UniMorph](https://github.com/unimorph/spa), and word frequencies from [FrequencyWords](https://github.com/hermitdave/FrequencyWords): CC BY-SA. The typeface is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the [Open Font License](docs/OFL-bricolage.txt).
+The code is [Apache-2.0](LICENSE). The dictionary comes from [Wiktionary](https://kaikki.org) and [UniMorph](https://github.com/unimorph/spa), and word frequencies from [FrequencyWords](https://github.com/hermitdave/FrequencyWords): CC BY-SA. The typeface is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the [Open Font License](app/src/main/assets/OFL-bricolage.txt).
