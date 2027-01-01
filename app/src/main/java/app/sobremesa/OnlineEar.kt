@@ -67,7 +67,7 @@ class OnlineEar(
     private fun request(): Request {
         val u = url.replaceFirst("ws", "http").toHttpUrl().newBuilder()
             .addQueryParameter("speech_model", model).addQueryParameter("sample_rate", "${ListenService.RATE}").addQueryParameter("encoding", "pcm_s16le")
-            .addQueryParameter("mode", "balanced").addQueryParameter("vad_threshold", "$quietest")
+            .addQueryParameter("mode", "max_accuracy").addQueryParameter("vad_threshold", "$quietest")
             .addQueryParameter("language_codes", JSONArray().put(from.locale.language).toString())
             .addQueryParameter("prompt", "Casual family dinner conversation in ${from.locale.getDisplayLanguage(java.util.Locale.ENGLISH)}. Several people around a table, some of them far from the microphone.")
             .addQueryParameter("inactivity_timeout", "30") // The session is paid for as long as it is open.
