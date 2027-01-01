@@ -6,7 +6,7 @@
 
 **Everyone at the table is laughing. Now you know why.**
 
-Put your phone on the table. It listens to a conversation in a language you don't speak, lets people finish their story, then tells you in one or two sentences what it was about. No cloud, no account, no subscription.
+Put your phone on the table. It listens to a conversation in a language you don't speak and tells you every few seconds, in one or two sentences, what it is about.
 
 [Download for Android](https://github.com/farouk09/sobremesa/releases/latest) · [Watch the film](docs/media/sobremesa.mp4) · [Français](README.fr.md) · [Español](README.es.md)
 
@@ -26,13 +26,13 @@ Translation apps give you every word, one after the other. At a table, that mean
 
 | | |
 |---|---|
-| **Waits for the end of the story** | It sums up at a real pause, not in the middle of a sentence. You choose how patient it is: fast, balanced or patient. |
+| **Keeps up with the table** | A summary every 15 seconds at the latest, even if nobody stops talking, and sooner at a pause. It never stops listening while it writes, and it remembers its last summary, so the story goes on. |
 | **Sums up, doesn't translate** | One or two sentences: the point, the dates, the prices, the punchline. "Pass the salt" is left out. |
-| **Or translates live** | Switch to *Live* and read every sentence with its translation, while they are still talking. New, and less tested than the summaries. |
+| **Or translates live** | Switch to *Live* and read every sentence with its translation, while they are still talking. |
 | **Tells you when it's about you** | Say your first name once in the app. When they talk to you, the summary comes faster and turns yellow. |
 | **Whispers** | With earphones in, it reads the summaries to you. |
 | **Teaches you** | Tap a summary to see every sentence with its translation, hear it, and keep it in a notebook that asks you again just before you forget. |
-| **Two ways to run** | On the phone: offline, free, nothing leaves the device. Or on the Internet with your own free keys: faster, more accurate, and the phone stays cool, but the sound and the text go to the services you choose. |
+| **Spares the phone** | No model on the phone: nothing to download. Speech and summaries are computed on the Internet, with two free keys of your own. |
 
 It understands and writes **Spanish, English, French, German, Italian, Portuguese and Dutch**, in any combination. Learning Spanish from French also gets you a dictionary and conjugations for every word; [other pairs are welcome](CONTRIBUTING.md). The app itself is in English, Spanish and French.
 
@@ -40,45 +40,40 @@ It understands and writes **Spanish, English, French, German, Italian, Portugues
 
 ## Get it
 
-You need Android 13, about **8 GB of memory** and 5 GB of free space.
+You need Android 13, an Internet connection, and two free keys. Count about 115 MB for an hour of listening.
 
 1. On Samsung, *Auto Blocker* may stop apps from outside the store: switch it off in *Settings > Security and privacy*, install, switch it back on.
 2. Download `sobremesa.apk` from the [latest release](https://github.com/farouk09/sobremesa/releases/latest) and open it.
-3. In the app, download the models once, on Wi-Fi: 3.2 GB.
+3. Create a key on [AssemblyAI](https://www.assemblyai.com), which recognises the speech, and one on [Cloudflare](https://dash.cloudflare.com) (*Workers AI > Use REST API*), which writes the summaries. Paste them in the app and tap *Try my keys*.
 4. Put the phone in the middle of the table and tap the plate.
-
-| Phone tried | Memory | Summary after a pause | Live, once a sentence is recognised |
-|---|---|---|---|
-| Galaxy S23 Ultra (Android 17) | 8 GB | 2 to 5 seconds | first words after 1.5 seconds, the rest within 4 |
 
 Tried another one? [Tell us how it went](https://github.com/farouk09/sobremesa/issues/new), it is the most useful thing you can do.
 
 ## How it works
 
-<img src="docs/media/how-it-works.png" alt="They talk; the phone hears with Parakeet, waits for a pause, sums up with Gemma 4; you read or hear the summary">
+- **Hearing:** [`OnlineEar.kt`](app/src/main/java/app/sobremesa/OnlineEar.kt) sends the sound to [AssemblyAI](https://www.assemblyai.com/docs/streaming) without a break and receives the text while people talk. After a cut it connects again and sends what it kept.
+- **Choosing the moment:** [`Flow.kt`](app/src/main/java/app/sobremesa/Flow.kt) cuts at a pause, at the end of a sentence, or after 15 seconds.
+- **Summing up and translating:** [`OnlineBrain.kt`](app/src/main/java/app/sobremesa/OnlineBrain.kt) asks Gemma 4 26B on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/), and shows the answer while it is being written. If you also give a Groq or Gemini key, they take over when Cloudflare does not answer or its free quota is used up. Adding another service is adding a line.
 
-- **Hearing:** [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, based on NVIDIA's Parakeet, through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). It won against six other models on Spanish with people talking in the background: [the numbers](docs/benchmarks.md).
-- **Waiting:** [`SummaryGate.kt`](app/src/main/java/app/sobremesa/SummaryGate.kt) decides when a story is over. The model itself can answer "wait, there is more".
-- **Live mode:** [`Direct.kt`](app/src/main/java/app/sobremesa/Direct.kt) reads the open sentence again and again. Once a sentence has been read twice the same way and people have moved on, it is translated.
-- **Summing up and translating:** [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) on the GPU with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), in its own process: if it crashes, the app keeps listening and starts it again.
+Until version 1.2 everything ran on the phone. It worked, but it heated the phone and was slower: that code is still in the [v1.2 tag](https://github.com/farouk09/sobremesa/tree/v1.2).
 
 ## What it can't do
 
-- **A loud restaurant beats it.** With strong background noise, about half the words are wrong. At home, close to the people, it does well.
+- **A loud restaurant beats it.** With strong background noise, or far from the people, it misses words and guesses others.
 - **It mixes up who did what.** It hears words, not faces. Check anything that matters: a price, a time, a promise.
-- **It is slower with the screen off.** Android gives it fewer processor cores: count two to three times longer.
-- **Live mode works the phone harder.** It hears and translates without a break: expect more heat and more battery.
+- **Nothing works without the Internet.**
+- **The free quota has an end.** At the normal pace, Cloudflare's lasts a long meal; live mode uses it faster.
 
 **Be a good guest:** tell people the phone is listening. In many countries you must, and it is a nicer dinner. [What the app keeps and sends](docs/privacy.md).
 
 ## Build it
 
 ```bash
-scripts/fetch-libs.sh && ./gradlew assembleDebug
+./gradlew assembleDebug
 ```
 
 JDK 17 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has good first issues, such as adding a language or a dictionary.
 
 ## Licence
 
-The code is [Apache-2.0](LICENSE). [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) (Moondream, from NVIDIA's Parakeet TDT, [int8 version](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8)) is CC BY 4.0, Gemma 4 is Apache-2.0. The dictionary comes from [Wiktionary](https://kaikki.org) and [UniMorph](https://github.com/unimorph/spa), and word frequencies from [FrequencyWords](https://github.com/hermitdave/FrequencyWords): CC BY-SA.
+The code is [Apache-2.0](LICENSE). The dictionary comes from [Wiktionary](https://kaikki.org) and [UniMorph](https://github.com/unimorph/spa), and word frequencies from [FrequencyWords](https://github.com/hermitdave/FrequencyWords): CC BY-SA.
