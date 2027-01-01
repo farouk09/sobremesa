@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lets the debug version talk to a test server on the computer. -->
+<!-- Lets the debug version talk to a test server on the computer, and compare settings (only when asked through adb). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:usesCleartextTraffic="true" />
+    <application android:usesCleartextTraffic="true">
+        <receiver android:name=".Bench" android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
 </manifest>

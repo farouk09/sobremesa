@@ -33,6 +33,8 @@ class OnlineEar(
     private val url: String = URL, private val model: String = MODEL, private val quietest: Double = .1,
     /** Also tell the voices apart: see [Voices]. AssemblyAI charges a little more for it. */
     private val apart: Boolean = false,
+    /** Debug only: other parameters, to compare them. Null removes one. */
+    private val extra: Map<String, String?> = emptyMap(),
     private val log: (String) -> Unit = {}, private val hear: Listener,
 ) : AutoCloseable {
     interface Listener {
@@ -71,6 +73,7 @@ class OnlineEar(
             .addQueryParameter("inactivity_timeout", "30") // The session is paid for as long as it is open.
         if (apart) u.addQueryParameter("speaker_labels", "true")
         if (name.isNotBlank()) u.addQueryParameter("keyterms_prompt", JSONArray().put(name.trim().take(50)).toString())
+        extra.forEach { (k, v) -> u.removeAllQueryParameters(k); if (v != null) u.addQueryParameter(k, v) }
         return Request.Builder().url(u.build()).header("Authorization", Net.key(key)).build()
     }
 
