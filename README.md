@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="docs/media/sobremesa.mp4"><img src="docs/media/demo.gif" width="800" alt="People talk in Spanish around a table. The phone waits until they finish, then shows a short summary in English."></a>
+<a href="docs/media/sobremesa.mp4"><img src="docs/media/demo.gif" width="800" alt="People talk in Spanish around a table. The phone listens while they talk, then shows a short summary in English."></a>
 
 # Sobremesa
 

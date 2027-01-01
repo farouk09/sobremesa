@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="docs/media/sobremesa.mp4"><img src="docs/media/demo.gif" width="800" alt="Se habla español en la mesa. El teléfono espera a que terminen y muestra un resumen corto."></a>
+<a href="docs/media/sobremesa.mp4"><img src="docs/media/demo.gif" width="800" alt="Se habla español en la mesa. El teléfono escucha mientras hablan y muestra un resumen corto."></a>
 
 # Sobremesa
 
