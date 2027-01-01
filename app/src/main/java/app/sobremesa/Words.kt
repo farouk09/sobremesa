@@ -5,20 +5,24 @@ import kotlin.math.abs
 object Words {
     fun count(s: String) = s.split(' ', '\n').count { w -> w.any { it.isLetterOrDigit() } }
 
+    private fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).filter { it.isLetter() }
+
     /** As it sounds rather than as it is written: Farouk, Faruk, Farrouk and Faruc are the same. */
-    private fun sound(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).filter { it.isLetter() }
+    private fun sound(s: String) = plain(s)
         .replace("ou", "u").replace("oo", "u").replace("ph", "f").replace("qu", "k").replace(Regex("[cq]"), "k").replace('y', 'i').replace("h", "").replace(Regex("(.)\\1+"), "$1")
 
     private fun same(w: String, name: String): Boolean {
-        val a = sound(w)
-        return a == name || name.length >= 5 && abs(a.length - name.length) <= 1 && a.firstOrNull() == name[0] && distance(a, name) <= 1
+        // A short name is close to too many words (Ali, allí): it must be written exactly.
+        if (name.length < 5) return plain(w) == name
+        val a = sound(w); val n = sound(name)
+        return a == n || n.length >= 5 && abs(a.length - n.length) <= 1 && a.firstOrNull() == n[0] && distance(a, n) <= 1
     }
 
     /** Speech recognition often misspells a foreign first name, so near misses count. */
     fun mentions(text: String, name: String) = places(text, name).isNotEmpty()
 
     private fun places(text: String, name: String): List<Int> {
-        val n = sound(name.trim().substringBefore(' '))
+        val n = plain(name.trim().substringBefore(' '))
         return if (n.length < 3) emptyList() else text.split(' ', '\n').withIndex().filter { same(it.value, n) }.map { it.index }
     }
 
@@ -27,11 +31,11 @@ object Words {
         val l = text.split(' ', '\n')
         return places(text, name).any { i ->
             val before = l.getOrNull(i - 1)
-            (before == null || before.last() in STOPS || sound(before) in HEY) && (i == l.lastIndex || l[i].last() in STOPS)
+            (before == null || before.lastOrNull() in STOPS || plain(before) in HEY) && (i == l.lastIndex || l[i].last() in STOPS || l[i + 1].firstOrNull() in STOPS)
         }
     }
-    private const val STOPS = ",.;:!?…"
-    private val HEY = setOf("oie", "ei", "ola", "eh", "e", "i", "dis", "salut", "hola", "ciao", "du", "ola", "ei")
+    private val STOPS: Set<Char?> = ",.;:!?…".toSet()
+    private val HEY = setOf("oye", "eh", "ey", "hey", "hola", "venga", "hi", "hello", "dis", "he", "salut", "bonjour", "du", "hallo", "ehi", "ciao", "senti", "olha", "ola", "hoi", "zeg")
 
     fun distance(a: String, b: String): Int {
         var row = IntArray(b.length + 1) { it }

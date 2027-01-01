@@ -12,11 +12,12 @@ class LogicTest {
         for (w in listOf("faro", "farol", "fruta", "favor", "fuerte", "farsa", "fácil", "fama", "barco", "Paco", "fuego", "fui")) assertFalse(w, Words.mentions("el $w de mi casa", "Farouk"))
         for (w in listOf("Farouk", "Faruk", "Farruk", "Faruc", "farouk.", "¿Farouk?", "Farouq")) assertTrue(w, Words.mentions("oye $w ven", "Farouk"))
         assertTrue(Words.mentions("Ana, ven", "Ana")); assertFalse(Words.mentions("una casa", "Ana")); assertFalse(Words.mentions("Marta viene", "Mario"))
+        assertTrue(Words.mentions("Lou, viens", "Lou") && Words.mentions("Hi Ann!", "Ann") && Words.mentions("José, ven", "Jose")); assertFalse(Words.mentions("está allí", "Ali"))
     }
 
     @Test fun talkingAboutSomebodyIsNotTalkingToThem() {
-        for (s in listOf("Farouk, ¿a ti te gusta el pescado?", "¿Quieres pan, Farouk?", "Oye Farouk, ven.", "Mira. Farouk, prueba esto", "¿Farouk?")) assertTrue(s, Words.calls(s, "Farouk"))
-        for (s in listOf("Ayer fui con Farouk al mercado.", "A Farouk le gusta el pescado.", "Dile a Farouk que venga.", "Farouk es muy simpático.", "¿Quieres pan, Antonio?")) assertFalse(s, Words.calls(s, "Farouk"))
+        for (s in listOf("Farouk, ¿a ti te gusta el pescado?", "¿Quieres pan, Farouk?", "Oye Farouk, ven.", "Mira. Farouk, prueba esto", "¿Farouk?", "Hallo Farouk, komm.", "Hello Farouk, sit down.", "Bonjour Farouk !", "Ciao Farouk, vieni.")) assertTrue(s, Words.calls(s, "Farouk"))
+        for (s in listOf("Ayer fui con Farouk al mercado.", "A Farouk le gusta el pescado.", "Dile a Farouk que venga.", "Farouk es muy simpático.", "Viene Carmen y Farouk.", "Ho visto Anna e Farouk.", "¿Quieres pan, Antonio?")) assertFalse(s, Words.calls(s, "Farouk"))
     }
 
     @Test fun theWriterOnlyLearnsTheNameWhenItWasSaid() {
@@ -68,7 +69,11 @@ class LogicTest {
             val first = Dinners.all.value.last(); assertEquals(2, first.count)
             assertEquals(listOf(card(day + 1, "un"), card(day + h, "deux")), Dinners.cards(first.id))
             Dinners.fresh(2 * day + 2 * h); assertTrue(ListenService.cards.value.isEmpty()); assertEquals(2, Dinners.all.value.size)
-            Dinners.resume(first.id); assertEquals(2, ListenService.cards.value.size)
+            // Asked for, then the app is killed: still a new dinner.
+            Dinners.init(dir, 2 * day + 3 * h); assertTrue(ListenService.cards.value.isEmpty()); Dinners.begin(2 * day + 3 * h); assertTrue(ListenService.cards.value.isEmpty())
+            // Going back to an old dinner is a choice: listening goes on with it.
+            Dinners.resume(first.id); Dinners.begin(5 * day); assertEquals(2, ListenService.cards.value.size); assertEquals(first.id, Dinners.now.value.id)
+            Dinners.name(Dinners.all.value.first().id, "Plus tard"); assertEquals(listOf("Plus tard", "La baignoire"), Dinners.all.value.map { it.title })
             Dinners.delete(first.id); assertTrue(ListenService.cards.value.isEmpty()); assertEquals(listOf("trois"), Dinners.cards(Dinners.all.value.single().id).map { it.text })
         } finally { dir.deleteRecursively(); ListenService.cards.value = emptyList() }
     }

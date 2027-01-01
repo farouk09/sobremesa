@@ -38,16 +38,25 @@ object Dinners {
         flow.value = d.listFiles().orEmpty().filter { it.name.endsWith(EXT) }.mapNotNull { f ->
             runCatching { f.useLines { head(JSONObject(it.first())) } }.onFailure { Log.e(ListenService.TAG, "dinner ${f.name}", it) }.getOrNull()
         }.sortedByDescending { it.id }
-        now_.value = Dinner(time)
-        // The app was closed for a moment: the table is still the same.
-        flow.value.maxByOrNull { it.end }?.takeIf { time - it.end < GAP }?.let { resume(it.id) }
+        // The app was closed for a moment: the table is still the same, unless the user had just asked for a new dinner.
+        val last = runCatching { File(d, LAST).readText().toLong() }.getOrNull()
+        val open = flow.value.find { it.id == last } ?: if (last == null) flow.value.maxByOrNull { it.end } else null
+        chosen = false
+        now_.value = Dinner(if (open == null && last != null && time - last in 0 until GAP) last else time)
+        if (open != null && time - open.end < GAP) show(open)
     }
+
+    /** The user went back to this dinner: its age does not matter. */
+    private var chosen = false
+
+    private fun show(d: Dinner) { val l = if (d.count > 0) cards(d.id) else emptyList(); now_.value = d; ListenService.cards.value = l; runCatching { File(dir, LAST).writeText("${d.id}") } }
 
     private fun file(id: Long) = File(dir, "$id$EXT")
     private fun head(o: JSONObject) = Dinner(o.getLong("id"), o.getLong("end"), o.optString("title"), o.optInt("count"))
 
     /** Just before listening: after some hours it is another dinner, even if nobody said so. */
     @Synchronized fun begin(time: Long = System.currentTimeMillis()) {
+        if (chosen) { chosen = false; return }
         val last = ListenService.cards.value.lastOrNull()?.time
         if (last == null) now_.update { if (it.count == 0) Dinner(time) else it } else if (time - last >= GAP) fresh(time)
     }
@@ -55,17 +64,16 @@ object Dinners {
     /** An empty table. The dinner before it stays in the list. */
     @Synchronized fun fresh(time: Long = System.currentTimeMillis()) {
         save()
-        ListenService.cards.value = emptyList()
-        now_.value = Dinner(maxOf(time, now_.value.id + 1))
+        chosen = false
+        show(Dinner(maxOf(time, now_.value.id + 1)))
     }
 
     /** Goes on with an earlier dinner. */
     @Synchronized fun resume(id: Long) {
-        if (id == now_.value.id) return
         save()
         val d = flow.value.find { it.id == id } ?: return
-        now_.value = d
-        ListenService.cards.value = cards(id)
+        if (id != now_.value.id) show(d)
+        chosen = true
     }
 
     @Synchronized fun cards(id: Long): List<Card> = if (id == now_.value.id && ListenService.cards.value.isNotEmpty()) ListenService.cards.value else try {
@@ -84,24 +92,32 @@ object Dinners {
         val cards = ListenService.cards.value.filter { it.text.isNotEmpty() || it.original.isNotEmpty() }
         if (cards.isEmpty()) return
         val d = now_.value.copy(end = cards.last().time, count = cards.size)
+        if (write(d, cards)) now_.value = d
+    }
+
+    private fun write(d: Dinner, cards: List<Card>): Boolean {
         val o = JSONObject().put("id", d.id).put("end", d.end).put("title", d.title).put("count", d.count)
         val list = JSONArray(cards.map { JSONObject().put("id", it.id).put("time", it.time).put("text", it.text).put("you", it.forYou).put("said", it.original).put("from", it.from.name).put("to", it.to.name).put("direct", it.direct) })
         // Written apart, then put in place at once: a dead battery never leaves half a dinner.
         try { File(dir, "${d.id}.new").let { it.writeText("$o\n$list"); Files.move(it.toPath(), file(d.id).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) } }
-        catch (e: Exception) { Log.e(ListenService.TAG, "dinner", e); return }
-        now_.value = d
+        catch (e: Exception) { Log.e(ListenService.TAG, "dinner", e); return false }
         flow.update { l -> (l.filter { it.id != d.id } + d).sortedByDescending { it.id } }
+        return true
     }
 
-    @Synchronized fun name(id: Long, title: String) { if (id == now_.value.id) { now_.update { it.copy(title = title) }; save() } }
+    @Synchronized fun name(id: Long, title: String) { 
+        if (id == now_.value.id) { now_.update { it.copy(title = title) }; save() }
+        else flow.value.find { it.id == id }?.let { d -> cards(id).takeIf { it.isNotEmpty() }?.let { write(d.copy(title = title), it) } }
+    }
 
     @Synchronized fun delete(id: Long) {
         file(id).delete()
         flow.update { l -> l.filter { it.id != id } }
-        if (id == now_.value.id) { ListenService.cards.value = emptyList(); now_.value = Dinner(maxOf(System.currentTimeMillis(), id + 1)) }
+        if (id == now_.value.id) show(Dinner(maxOf(System.currentTimeMillis(), id + 1)))
     }
 
     /** Four hours without a word: the next one belongs to another dinner. */
     const val GAP = 4 * 3_600_000L
+    private const val LAST = "last"
     private const val EXT = ".jsonl"
 }

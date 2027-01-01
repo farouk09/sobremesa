@@ -73,12 +73,13 @@ object Carnet {
     @Synchronized fun knows(w: Word) { known += w.key; flow.value = flow.value.filter { it.id != w.key }; save() }
     /** Adds what the app chose, except what is already there or was once refused. Returns how many are new. */
     @Synchronized fun collect(l: List<Note>): Int {
-        val new = l.filter { n -> n.id !in known && flow.value.none { it.id == n.id || it.key.isNotEmpty() && it.lang == n.lang && it.key.equals(n.key, true) } }
+        val new = l.filter { n -> n.id !in known && refused(n) !in known && flow.value.none { it.id == n.id || it.key.isNotEmpty() && it.lang == n.lang && it.key.equals(n.key, true) } }
         if (new.isNotEmpty()) { flow.value += new; save() }
         return new.size
     }
     /** Gone for good: the app will not choose it again. */
-    @Synchronized fun refuse(n: Note) { known += n.id; flow.value = flow.value.filter { it.id != n.id }; save() }
+    @Synchronized fun refuse(n: Note) { known += n.id; if (n.key.isNotEmpty()) known += refused(n); flow.value = flow.value.filter { it.id != n.id }; save() }
+    private fun refused(n: Note) = "k:${n.lang}:${n.key.lowercase()}"
 
     /** What to review now: first what would be forgotten, then a few new ones. Never a pile that discourages. */
     fun session(notes: List<Note>, now: Long): List<Note> {

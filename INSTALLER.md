@@ -48,7 +48,7 @@ En haut de l'écran, tu choisis, même pendant l'écoute :
 - Après quatre heures sans rien entendre, l'application ouvre toute seule un nouveau dîner. Pour le faire tout de suite, touche *Nouveau dîner*.
 - *Mes dîners* les garde tous, avec la date, l'heure et un titre. Tu peux les relire, continuer l'un d'eux ou l'effacer.
 
-Ils restent sur ton téléphone, avec le texte de ce qui a été dit. Le son n'est jamais enregistré.
+Ils restent sur ton téléphone, avec le texte de ce qui a été dit. Le son n'est jamais enregistré sur le téléphone.
 
 ## Apprendre ce qu'ils ont dit
 

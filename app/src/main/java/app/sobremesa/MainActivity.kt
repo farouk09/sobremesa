@@ -334,7 +334,7 @@ private fun SettingsScreen(p: Prefs, close: () -> Unit) {
                 }
                 Switch(p.voices, { v -> Settings.update { it.copy(voices = v) } })
             }
-            Text(t("Version ${BuildConfig.VERSION_NAME}. Tes dîners et ton carnet restent sur ce téléphone, jusqu'à ce que tu les effaces. Le son n'est jamais enregistré.\nDictionnaire : Wiktionnaire et UniMorph, licence CC BY-SA.", "Version ${BuildConfig.VERSION_NAME}. Your dinners and your notebook stay on this phone until you delete them. The sound is never recorded.\nDictionary: Wiktionary and UniMorph, CC BY-SA licence.", "Versión ${BuildConfig.VERSION_NAME}. Tus cenas y tu cuaderno se quedan en este móvil hasta que los borres. El sonido nunca se graba.\nDiccionario: Wikcionario y UniMorph, licencia CC BY-SA."), color = Tone.Sky, fontSize = 13.sp)
+            Text(t("Version ${BuildConfig.VERSION_NAME}. Tes dîners et ton carnet restent sur ce téléphone, jusqu'à ce que tu les effaces. Le son n'est jamais enregistré sur le téléphone.\nDictionnaire : Wiktionnaire et UniMorph, licence CC BY-SA.", "Version ${BuildConfig.VERSION_NAME}. Your dinners and your notebook stay on this phone until you delete them. The sound is never recorded on the phone.\nDictionary: Wiktionary and UniMorph, CC BY-SA licence.", "Versión ${BuildConfig.VERSION_NAME}. Tus cenas y tu cuaderno se quedan en este móvil hasta que los borres. El sonido nunca se graba en el móvil.\nDiccionario: Wikcionario y UniMorph, licencia CC BY-SA."), color = Tone.Sky, fontSize = 13.sp)
         }
     }
 }

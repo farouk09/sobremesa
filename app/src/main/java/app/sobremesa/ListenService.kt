@@ -102,8 +102,9 @@ class ListenService : Service() {
         val voice = Voice(this) { m -> live.update { it.copy(error = m) } }
         val flow = Flow(prefs0.pace) // Also the lock for itself.
         val lines = LinkedBlockingDeque<Card>()
-        val picker = Picker()
         Dinners.begin()
+        val dinner = Dinners.now.value.id
+        val picker = Picker(dinner)
         fun now() = System.nanoTime() / 1e9
         fun debug(s: String) { if (BuildConfig.DEBUG) Log.i(TAG, s) }
         summariseNow = false
@@ -115,7 +116,8 @@ class ListenService : Service() {
             if (text.none { it.isLetter() }) return
             val p = Settings.prefs.value
             val card = Card(System.nanoTime(), System.currentTimeMillis(), "", Words.calls(Voices.plain(text), p.name), Voices.script(text), p.from, p.to, direct = true, waiting = true)
-            cards.update { (it + card).takeLast(KEEP) }
+            cards.update { it + card }
+            Dinners.saveSoon()
             lines += card
             while (lines.size > 12) { val old = lines.poll() ?: break; cards.update { l -> l.map { if (it.id == old.id) it.copy(waiting = false) else it } } }
         }
@@ -158,7 +160,7 @@ class ListenService : Service() {
             val before = seen?.takeIf { now() - seenAt < FORGET }
             fun show(v: Verdict.Say) {
                 val card = Card(id, System.currentTimeMillis(), v.text, v.forYou, text, p.from, p.to)
-                cards.update { l -> if (l.any { it.id == id }) l.map { if (it.id == id) card.copy(time = it.time) else it } else (l + card).takeLast(KEEP) }
+                cards.update { l -> if (l.any { it.id == id }) l.map { if (it.id == id) card.copy(time = it.time) else it } else l + card }
             }
             val t0 = System.nanoTime()
             val raw = try { b.sum(text, before, p.brief.copy(name = if (called) p.name else "", voices = prefs0.voices), p) { part -> Prompt.shown(part, called)?.let(::show) } }
@@ -272,16 +274,15 @@ class ListenService : Service() {
                 while (lines.isNotEmpty()) translate()
             } catch (_: InterruptedException) {
             } catch (t: Throwable) { Log.e(TAG, "last", t); if (dead == null) complain(t("Le dernier résumé a échoué : ${t.message}", "The last summary failed: ${t.message}", "El último resumen ha fallado: ${t.message}")) }
-            picker.finish(Settings.prefs.value)
-            nameDinner(b)
             dead?.let { throw SettingsError(it) }
         } finally {
             listening = false
             brain = null
             ear.close()
             b.close()
-            picker.close()
             Dinners.save()
+            // The table is free again at once: the notebook and the title come a few seconds later.
+            thread(name = "after-dinner", isDaemon = true) { picker.use { nameDinner(dinner); it.finish(Settings.prefs.value) } }
             voice.close()
             if (work.isAlive) work.join(5_000)
             cards.update { l -> if (l.none { it.waiting }) l else l.map { it.copy(waiting = false) } }
@@ -289,12 +290,11 @@ class ListenService : Service() {
     }
 
     /** A title to find it again. Nothing depends on it, so a failure stays silent. */
-    private fun nameDinner(b: OnlineBrain) {
+    private fun nameDinner(id: Long) {
         val p = Settings.prefs.value
-        val said = cards.value.map { Voices.plain(it.text) }.filter { it.isNotEmpty() }
-        val id = Dinners.now.value.id
+        val said = Dinners.cards(id).map { Voices.plain(it.text) }.filter { it.isNotEmpty() }
         if (said.size < 2) return
-        runCatching { Prompt.parseTitle(b.plain(Prompt.title(said, p.to), p)).takeIf { it.isNotEmpty() }?.let { Dinners.name(id, it) } }.onFailure { Log.w(TAG, "title", it) }
+        runCatching { OnlineBrain { hostUrl ?: it.url }.use { b -> Prompt.parseTitle(b.plain(Prompt.title(said, p.to), p)) }.takeIf { it.isNotEmpty() }?.let { Dinners.name(id, it) } }.onFailure { Log.w(TAG, "title", it) }
     }
 
     private fun note(): Notification {
@@ -312,7 +312,6 @@ class ListenService : Service() {
         const val STOP = "stop"
         const val RATE = 16000
         const val BLOCK = 512
-        private const val KEEP = 3000
         /** Debug only: a server on the computer in place of the real ones, or another recogniser. */
         var earUrl: String? = null
         var hostUrl: String? = null
