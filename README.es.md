@@ -26,7 +26,7 @@ Los traductores te dan cada palabra, una detrás de otra, y acabas leyendo subt�
 - **Te avisa cuando te hablan a ti.** Dale tu nombre y el resumen llega antes, en amarillo.
 - **Te lo susurra** en los auriculares.
 - **Te enseña el idioma:** toca un resumen para ver cada frase con su traducción, escucharla y guardarla en un cuaderno de repaso.
-- **No sale del móvil.** El sonido no se graba ni se envía.
+- **En el móvil o por Internet, tú eliges.** En el móvil, nada sale de él. Por Internet, con tus claves gratuitas, es más rápido y más exacto, pero el sonido y el texto van a los servicios que elijas.
 
 Siete idiomas, en cualquier combinación: español, inglés, francés, alemán, italiano, portugués y neerlandés. La aplicación está en español, inglés y francés.
 
